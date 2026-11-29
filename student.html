@@ -552,12 +552,35 @@ function viewHome0(){
  var sv=document.createElementNS("http://www.w3.org/2000/svg","svg"); sv.setAttribute("viewBox","0 0 176 176");
  sv.innerHTML='<defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1">'+TN.map(function(c,i){ return '<stop offset="'+[0,.55,1][i]+'" stop-color="'+c+'"/>'; }).join("")+'</linearGradient></defs><circle class="trk" cx="88" cy="88" r="'+R+'" fill="none" stroke-width="11"/><circle class="arc" cx="88" cy="88" r="'+R+'" fill="none" stroke-width="11" stroke-dasharray="'+C+'" stroke-dashoffset="'+C+'"/>';
  rw.appendChild(sv); var _ar=sv.querySelector(".arc"); if(_ar) _ar.style.filter="drop-shadow(0 0 6px "+glow+")";
- var mid=el("div","mid"); var big=el("div","big",k.expired?"پایان ترم":(pas>0?fa(pas):"شروع")); if(pas===0||k.expired) big.style.fontSize="30px"; mid.appendChild(big); mid.appendChild(el("div","of",k.expired?(fa(pas)+" از "+fa(tot)+" جلسه"):(pas>0?("از "+fa(tot)+" جلسه"):("ترمِ تازه · "+fa(tot)+" جلسه")))); rw.appendChild(mid);
+ var _chainSegs=[];
+ var _chainBuild=function(){
+  var CH2=(!k.expired&&k.chain&&k.chain.pt>0&&k.chain.ct>0)?k.chain:null; if(!CH2) return;
+  var NS="http://www.w3.org/2000/svg", t0=sv.querySelector(".trk"), a0=sv.querySelector(".arc"); if(t0) t0.remove(); if(a0) a0.remove();
+  var NN=CH2.pt+CH2.ct, SL=C/NN, GP=Math.min(3,SL*.3), dn=Math.min(CH2.pp||0,CH2.pt), g=document.createElementNS(NS,"g");
+  g.style.filter="drop-shadow(0 0 5px "+glow+")";
+  for(var i=0;i<NN;i++){
+   var c=document.createElementNS(NS,"circle"); c.setAttribute("cx","88"); c.setAttribute("cy","88"); c.setAttribute("r",R); c.setAttribute("fill","none"); c.setAttribute("stroke-width","11");
+   c.setAttribute("stroke-dasharray",(SL-GP).toFixed(2)+" "+(C-SL+GP).toFixed(2)); c.setAttribute("stroke-dashoffset",String(-(i*SL+GP/2)));
+   var fin;
+   if(i<dn){ c.setAttribute("stroke","url(#gg)"); fin=1; }
+   else if(i<CH2.pt){ c.setAttribute("stroke","#D4A03C"); fin=.42; }
+   else { c.setAttribute("stroke","#6A5124"); fin=1; }
+   c.style.opacity=(i<dn)?0:fin; c.style.transition="opacity .45s ease "+(i*70)+"ms";
+   g.appendChild(c); if(i<dn) _chainSegs.push(c);
+  }
+  var th=CH2.pt/NN*2*Math.PI, dot=document.createElementNS(NS,"circle");
+  dot.setAttribute("cx",String(88+R*Math.cos(th))); dot.setAttribute("cy",String(88+R*Math.sin(th))); dot.setAttribute("r","5"); dot.setAttribute("fill","#FBE6AE"); dot.setAttribute("stroke","#15110A"); dot.setAttribute("stroke-width","2");
+  g.appendChild(dot); sv.appendChild(g);
+ };
+ _chainBuild();
+ var mid=el("div","mid"); var CH=(!k.expired&&k.chain&&k.chain.pt>0&&k.chain.ct>0)?k.chain:null; var _pasD=CH?Math.min(CH.pp||0,CH.pt):pas, _totD=CH?(CH.pt+CH.ct):tot; var big=el("div","big",k.expired?"پایان ترم":(_pasD>0?fa(_pasD):"شروع")); if(_pasD===0||k.expired) big.style.fontSize="30px"; mid.appendChild(big); mid.appendChild(el("div","of",k.expired?(fa(pas)+" از "+fa(tot)+" جلسه"):(_pasD>0?("از "+fa(_totD)+" جلسه"):("ترمِ تازه · "+fa(_totD)+" جلسه")))); rw.appendChild(mid);
  hero.appendChild(rw);
  var rm=el("div","rem"); if(k.expired){ rm.textContent="ترمِ فعلی به پایان رسیده است"; } else { rm.appendChild(document.createTextNode("")); var _rb=el("b",null,fa(k.remaining)); if(rmn<=2) _rb.style.color=TN[1]; rm.appendChild(_rb); rm.appendChild(document.createTextNode(" جلسه تا پایانِ ترم باقی مانده")); }
  hero.appendChild(rm);
+ if(CH){ var _lg=el("div","rem"); _lg.style.cssText="margin-top:6px;font-size:13px;opacity:.9"; _lg.textContent="ادامهٔ ترمِ قبل ("+fa(CH.pt-Math.min(CH.pp||0,CH.pt))+" جلسه) و بعد از آن ترمِ جدید ("+fa(CH.ct)+" جلسه)"; hero.appendChild(_lg); }
  app.appendChild(hero);
  setTimeout(function(){ var a=sv.querySelector(".arc"); if(a) a.setAttribute("stroke-dashoffset",String(C*(1-pas/tot))); },80);
+ setTimeout(function(){ _chainSegs.forEach(function(c){ c.style.opacity=1; }); },80);
  /* banner */
  if(k.expired||(k.remaining!=null&&k.remaining<=1)){
   var bn=el("div","ban"); bn.appendChild(svg(IC.bell));
