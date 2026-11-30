@@ -314,16 +314,26 @@ function renderInstall(app,k){
  later.onclick=function(){ var n=Number(lsGet("inst_n")||0)+1; lsSet("inst_n",String(n)); lsSet("inst_snooze",String(Date.now()+(n>=3?14:3)*86400000)); if(c.parentNode) c.parentNode.removeChild(c); }; c.appendChild(later);
  app.appendChild(c);
 }
+function sendAck(k,m,ans){ lsSet("pa_"+m.id,"p:"+(ans||"")); try{ post({a:"pack",sid:k.sid,mid:m.id,ans:ans||""}).then(function(r){ if(r&&r.ok) lsSet("pa_"+m.id,"1"); }).catch(function(){}); }catch(e){} }
 function renderMsgs(app,k){
  var now=Date.now();
  (k.msgs||[]).forEach(function(m){
+  var _pa=lsGet("pa_"+m.id); if(m&&m.imp&&lsGet("pm_"+m.id)&&_pa&&_pa.charAt(0)==="p") sendAck(k,m,_pa.slice(2));
   if(!m||!m.tx||(m.exp&&m.exp<now)||lsGet("pm_"+m.id)) return;
   var c=el("section","cx");
-  c.appendChild(el("h3",null,"اطلاعیهٔ آموزشگاه"));
+  c.appendChild(el("h3",null,m.imp?"اطلاعیهٔ مهمِ آموزشگاه":"اطلاعیهٔ آموزشگاه"));
   c.appendChild(el("p",null,m.tx));
   if(m.d) c.appendChild(el("p","soft","تاریخ اطلاعیه: "+m.d));
+  if(m.act==="gpinvite"){
+   c.firstChild.textContent="دعوت‌نامهٔ گروه‌نوازی";
+   var row=el("div"); row.style.cssText="display:flex;flex-direction:column;gap:10px;margin-top:10px";
+   var answer=function(ans){ lsSet("pm_"+m.id,"1"); sendAck(k,m,ans); row.innerHTML=""; c.appendChild(el("p","soft",ans==="yes"?"موافقت شما ثبت شد. اطلاعات واریز برای شما ارسال می‌شود. 🌹":"پاسخ شما ثبت شد؛ نام شما در فهرست گروهِ بعدی می‌ماند. 🌹")); setTimeout(function(){ if(c.parentNode) c.parentNode.removeChild(c); },6000); };
+   var yes=el("button","btn","✅ موافقم"); yes.type="button"; yes.style.minHeight="56px"; yes.onclick=function(){ answer("yes"); };
+   var no=el("button","btn ghost","زمان مناسب نیست"); no.type="button"; no.style.minHeight="52px"; no.onclick=function(){ answer("no"); };
+   row.appendChild(yes); row.appendChild(no); c.appendChild(row); app.appendChild(c); return;
+  }
   var b=el("button","btn ghost","مطلع شدم"); b.type="button";
-  b.onclick=function(){ lsSet("pm_"+m.id,"1"); if(c.parentNode) c.parentNode.removeChild(c); };
+  b.onclick=function(){ lsSet("pm_"+m.id,"1"); if(m.imp) sendAck(k,m); if(c.parentNode) c.parentNode.removeChild(c); };
   c.appendChild(b); app.appendChild(c);
  });
 }
