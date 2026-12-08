@@ -321,12 +321,11 @@ function r0(b){
 /* ۲) روز و ساعت */
 function r1(b){
  drawTop("روز و ساعت خالی را انتخاب کنید");
- if(!D){ /* حالتِ ساده */
-  var l1=el("label","l","روزِ دلخواه"),sd=el("select"); [""].concat(DAYS).forEach(function(d){ var o=el("option",null,d||"فرقی ندارد"); o.value=d; sd.appendChild(o); }); sd.value=S.fbDay;
-  var l2=el("label","l","ساعتِ دلخواه"),st=el("select"); [""].concat(PARTS).forEach(function(d){ var o=el("option",null,d||"فرقی ندارد"); o.value=d; st.appendChild(o); }); st.value=S.fbPart;
-  b.appendChild(l1); b.appendChild(sd); b.appendChild(l2); b.appendChild(st);
-  S.mode="plain"; b.appendChild(el("div","empty","ساعت‌های خالی الان در دسترس نیست. روز و ساعتِ دلخواه فقط یک درخواست است و قطعی نیست؛ آموزشگاه با شما تماس می‌گیرد و زمانِ مناسب را با هماهنگیِ استاد و خودتان نهایی می‌کند.")); setNext("ادامه",true);
-  $("bNext").onclick=function(){ S.day=sd.value; S.time=st.value; S.fbDay=S.day; S.fbPart=S.time; go(nextStep(2)); }; return; }
+ if(!D){ /* حالتِ ساده: بدونِ انتخابِ روز و ساعت */
+  S.mode="plain"; S.day=""; S.time=""; S.fbDay=""; S.fbPart="";
+  b.appendChild(el("div","empty","برای هماهنگیِ روز و ساعتِ کلاس با شما تماس گرفته خواهد شد."));
+  setNext("ادامه",true);
+  $("bNext").onclick=function(){ go(nextStep(2)); }; return; }
  var g=D.groups[S.gi], any=false, wrap=el("div","sl-days");
  spacedDays(g.days).forEach(function(d){ if(!d.suggest||!d.suggest.length) return; any=true;
   var card=el("div","sl-day"), h=el("div","sl-day-head"), t=el("div","sl-teacher"), av=el("span","av"), nm=el("span",null,teach(d.teacher));
@@ -425,7 +424,7 @@ function row(ic,l,v){ if(!v) return null; var r=el("div","pay-summary-row"); r.a
 function summaryCard(){
  var c=el("div","pay-glass-card"); c.appendChild(el("div","pay-card-title","📋 خلاصه ثبت‌نام شما"));
  [row("👤","نام هنرجو",S.name),row("🎸","ساز انتخابی",S.ins),row("🎓","استاد",S.teacher),
-  row("🕐",S.mode==="slot"?"روز و ساعت کلاس":(S.mode==="plain"?"روز و ساعت دلخواه":"روز و ساعتِ درخواستی"),slotTxt()),
+  row("🕐",S.mode==="slot"?"روز و ساعت کلاس":(S.mode==="plain"?"روز و ساعت":"روز و ساعتِ درخواستی"),slotTxt()),
   row("⭐","نوع دوره",S.plan?planLabel(S.plan):"")].forEach(function(r){ if(r) c.appendChild(r); });
  if(S.plan&&D&&D.rates&&D.rates[S.plan]){ var t=el("div","pay-total-row"); t.appendChild(el("span",null,"💰 شهریه")); t.appendChild(el("span","pay-total-amount",money(D.rates[S.plan].price))); c.appendChild(t); }
  if(S.mode==="wait"||S.mode==="wish") c.appendChild(row("📌","وضعیت","در لیست انتظار")); return c;
@@ -467,7 +466,7 @@ function r4(b){
 }
 function submit(){
  var nb=$("bNext"), er=$("kf-err2"); if(S.hp) return; if(API.indexOf("PUT_")==0){ er.textContent="فرم هنوز راه‌اندازی نشده است."; return; }
- var pre=S.mode==="slot"?(S.teacher+" | ساعتِ انتخابی از ساعت‌های خالی (قطعی نیست)"):(S.mode==="plain"?"ساعتِ خالی دریافت نشد — روز/ساعتِ دلخواه قطعی نیست؛ برای هماهنگیِ نهایی با شاگرد و استاد تماس بگیرید":S.mode==="wish"?"لیست انتظار — روز/ساعت‌های دلخواه":(S.mode==="wait"?"لیست انتظار — ساعتِ خالی نبود":""));
+ var pre=S.mode==="slot"?(S.teacher+" | ساعتِ انتخابی از ساعت‌های خالی (قطعی نیست)"):(S.mode==="plain"?"ساعتِ خالی دریافت نشد — روز و ساعت انتخاب نشده؛ برای هماهنگیِ روز و ساعت با شاگرد تماس بگیرید":S.mode==="wish"?"لیست انتظار — روز/ساعت‌های دلخواه":(S.mode==="wait"?"لیست انتظار — ساعتِ خالی نبود":""));
  var pl=S.plan?("دوره: "+planLabel(S.plan)):""; var tg=[]; if(S.mode==="slot"&&S.tid){ tg.push("k="+S.tid); tg.push("w="+S.wdk); } if(S.plan&&D&&D.rates&&D.rates[S.plan]){ tg.push("c="+S.plan); tg.push("p="+D.rates[S.plan].price); } var tag=tg.length?("⟦"+tg.join(";")+"⟧ "):""; var pd=(hasPay()&&S.paid)?"پرداخت کارت‌به‌کارت: اعلام شد (رسید ارسال می‌شود)":""; var srcQ=(/[?&]src=(\w{1,12})/.exec(location.search)||[])[1]||""; var note=(tag+[pre,pl,pd,srcQ?("منبع: "+srcQ):""].filter(Boolean).join(" | ")).slice(0,500);
  nb.disabled=true; nb.textContent="در حال ارسال…"; er.textContent="";
  var cid=(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
