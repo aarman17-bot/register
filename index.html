@@ -468,19 +468,21 @@ function submit(){
  var nb=$("bNext"), er=$("kf-err2"); if(S.hp) return; if(API.indexOf("PUT_")==0){ er.textContent="فرم هنوز راه‌اندازی نشده است."; return; }
  var pre=S.mode==="slot"?(S.teacher+" | ساعتِ انتخابی از ساعت‌های خالی (قطعی نیست)"):(S.mode==="plain"?"ساعتِ خالی دریافت نشد — روز و ساعت انتخاب نشده؛ برای هماهنگیِ روز و ساعت با شاگرد تماس بگیرید":S.mode==="wish"?"لیست انتظار — روز/ساعت‌های دلخواه":(S.mode==="wait"?"لیست انتظار — ساعتِ خالی نبود":""));
  var pl=S.plan?("دوره: "+planLabel(S.plan)):""; var tg=[]; if(S.mode==="slot"&&S.tid){ tg.push("k="+S.tid); tg.push("w="+S.wdk); } if(S.plan&&D&&D.rates&&D.rates[S.plan]){ tg.push("c="+S.plan); tg.push("p="+D.rates[S.plan].price); } var tag=tg.length?("⟦"+tg.join(";")+"⟧ "):""; var pd=(hasPay()&&S.paid)?"پرداخت کارت‌به‌کارت: اعلام شد (رسید ارسال می‌شود)":""; var srcQ=(/[?&]src=(\w{1,12})/.exec(location.search)||[])[1]||""; var note=(tag+[pre,pl,pd,srcQ?("منبع: "+srcQ):""].filter(Boolean).join(" | ")).slice(0,500);
- nb.disabled=true; nb.textContent="در حال ارسال…"; er.textContent="";
+ nb.disabled=true; nb.textContent="در حال ثبت… چند لحظه صبر کنید"; er.textContent="";
  var cid=(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
  var pay={a:"reg",name:S.name,phone:S.phone,instrument:S.ins,day:S.day,time:S.time,birth:S.birth||"",note:note,cid:cid};
  /* اگر ارسال نشد، درخواست روی گوشی می‌ماند و بعداً خودکار ارسال می‌شود */
  try{ localStorage.setItem("acPendReg",JSON.stringify({p:pay,t:Date.now(),s:{mode:S.mode,code:""}})); }catch(e){}
- var tries=0; window.__sending=true;
- (function go1(){ tries++; nb.textContent=tries>1?("تلاش دوباره… ("+fa(tries)+" از "+fa(3)+")"):"در حال ارسال…";
-  call(pay,20000).then(function(r){ if(!r||!r.ok) throw 0; var rid=String(r.id||r.regId||r.code||"").replace(/[^0-9a-zA-Z]/g,"").slice(-4).toUpperCase(); S.code=rid; try{ localStorage.removeItem("acPendReg"); }catch(e){} window.__sending=false; showDone(); })
-  .catch(function(){ if(tries<3){ setTimeout(go1,1500); return; }
-   logErr("submit","tries="+tries); window.__sending=false; var _o=$("kf-contact"); if(_o&&_o.parentNode) _o.parentNode.removeChild(_o); var _c=contactRow(); if(_c&&er.parentNode) er.parentNode.insertBefore(_c,er.nextSibling); er.textContent="ارسال انجام نشد. اطلاعات شما روی همین گوشی ذخیره شده و با برقراری اینترنت خودکار ارسال می‌شود؛ صفحه را باز نگه دارید یا دوباره روی «ثبتِ درخواست» بزنید."; nb.disabled=false; nb.textContent="ثبتِ درخواست"; });
- })();
-}
-function showDone(){
+ window.__sending=true; var t0=Date.now(), done=false, n=0, MAXMS=180000;
+  var hint=setInterval(function(){ if(done) return; var el=Date.now()-t0; nb.textContent=el>45000?"اینترنت کند است؛ لطفاً صفحه را نبندید…":"در حال ثبت… چند لحظه صبر کنید"; },1000);
+  function fin(){ done=true; clearInterval(hint); window.__sending=false; }
+  (function go1(){ n++;
+   call(pay).then(function(r){ if(!r||!r.ok) throw 0; var rid=String(r.id||r.regId||r.code||"").replace(/[^0-9a-zA-Z]/g,"").slice(-4).toUpperCase(); S.code=rid; try{ localStorage.removeItem("acPendReg"); }catch(e){} fin(); showDone(); })
+   .catch(function(){ if(done) return; if(Date.now()-t0<MAXMS&&n<8){ setTimeout(go1,Math.min(1500*n,8000)); return; }
+    logErr("submit","n="+n); fin(); var _o=$("kf-contact"); if(_o&&_o.parentNode) _o.parentNode.removeChild(_o); var _c=contactRow(); if(_c&&er.parentNode) er.parentNode.insertBefore(_c,er.nextSibling); er.textContent="اطلاعات شما ذخیره شد و با برقراری اینترنت خودکار ارسال می‌شود. صفحه را باز نگه دارید یا با ما تماس بگیرید."; nb.disabled=false; nb.textContent="ثبتِ درخواست"; });
+  })();
+ }
+ function showDone(){
  $("wz").classList.add("hide"); var d=$("done"); d.classList.remove("hide"); clr(d); window.scrollTo(0,0);
  var wait=(S.mode==="wait"||S.mode==="wish"||S.mode==="plain");
  var bd=el("div"); bd.innerHTML='<svg class="success-badge" viewBox="0 0 100 100"><defs><linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#F0C868"/><stop offset="100%" stop-color="#B8862C"/></linearGradient></defs><circle cx="50" cy="50" r="44" fill="none" stroke="url(#rg)" stroke-width="4"/><path d="M31 51 L45 65 L71 35" fill="none" stroke="url(#rg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -500,7 +502,7 @@ $("bBack").onclick=function(){ if(S.sub==="wish"){ S.sub=""; render(); return; }
 
 /* ساعت‌های خالیِ پیشنهادی از برنامهٔ مدیر؛ اگر نرسید، حالتِ ساده */
 /* ارسالِ مجددِ درخواستِ ناموفق (اگر کاربر صفحه را بسته بود) */
-function flushPending(){ if(window.__sending) return; var q=null; try{ q=JSON.parse(localStorage.getItem("acPendReg")||"null"); }catch(e){} if(!q||!q.p||Date.now()-q.t>7*86400000) { if(q) try{ localStorage.removeItem("acPendReg"); }catch(e){} return; }
+function flushPending(){ if(window.__sending) return; var q=null; try{ q=JSON.parse(localStorage.getItem("acPendReg")||"null"); }catch(e){} if(q&&q.m) return; if(!q||!q.p||Date.now()-q.t>7*86400000) { if(q) try{ localStorage.removeItem("acPendReg"); }catch(e){} return; }
  call(q.p,20000).then(function(r){ if(r&&r.ok){ try{ localStorage.removeItem("acPendReg"); }catch(e){} } }).catch(function(){}); }
 window.addEventListener("online",flushPending); setTimeout(flushPending,3000);
 (function load(){
