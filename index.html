@@ -27,6 +27,7 @@ header.top{text-align:center;padding:max(14px,env(safe-area-inset-top)) 10px 0}
 /* ساز */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pick-card{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;padding:10px 6px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink);font:inherit;cursor:pointer;transition:transform .12s,box-shadow .15s,border-color .12s,background .12s}
+.pick-card.noic{padding:34px 6px}.pick-card.noic .lb{min-height:0}
 .pick-card .ic{width:86px;height:86px;line-height:0}
 .pick-card .ic img{width:100%;height:100%;display:block;object-fit:contain;border-radius:50%}
 .pick-card .ic svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 8px rgba(212,160,60,.25))}
@@ -168,7 +169,29 @@ var API = "https://script.google.com/macros/s/AKfycbxLF0ZX8f2cnOAkdh8OjGAMwYilsG
 var $ = function(i){ return document.getElementById(i); };
 var FA = "۰۱۲۳۴۵۶۷۸۹", fa = function(s){ return String(s).replace(/\d/g,function(d){return FA[d];}); };
 var en = function(s){ return String(s||"").replace(/[۰-۹]/g,function(c){return FA.indexOf(c);}).replace(/[٠-٩]/g,function(c){return "٠١٢٣٤٥٦٧٨٩".indexOf(c);}); };
-function call(o){ return fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o)}).then(function(r){return r.json();}); }
+function call(o,ms){ var ctl=window.AbortController?new AbortController():null, to=ctl&&ms?setTimeout(function(){ ctl.abort(); },ms):0; return fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o),signal:ctl?ctl.signal:undefined}).then(function(r){ clearTimeout(to); return r.json(); },function(e){ clearTimeout(to); throw e; }); }
+
+/* ===== راه‌های جایگزین و گزارش خطا ===== */
+var CONTACT={wa:"",bale:"",eitaa:""}; /* wa: شماره با کد کشور مثل 989121234567 — bale/eitaa: آیدی بدون @ — خالی = دکمه نمایش داده نمی‌شود */
+var _logN=0;
+function logErr(kind,detail){ try{ if(_logN++>=3) return; var _k="acLogT_"+kind, _l=0; try{ _l=+localStorage.getItem(_k)||0; if(Date.now()-_l<10800000) return; localStorage.setItem(_k,String(Date.now())); }catch(e){} call({a:"log",kind:kind,detail:String(detail||"").slice(0,200),ua:navigator.userAgent.slice(0,120),online:navigator.onLine,t:new Date().toISOString(),page:"index"},8000).catch(function(){}); }catch(e){} }
+function copyTxt(t){ try{ if(navigator.clipboard) return navigator.clipboard.writeText(t); }catch(e){} try{ var a=document.createElement("textarea"); a.value=t; document.body.appendChild(a); a.select(); document.execCommand("copy"); document.body.removeChild(a); }catch(e){} }
+function regText(){ return ["درخواست ثبت‌نام","نام: "+(S.name||""),"موبایل: "+(S.phone||""),"ساز: "+(S.ins||""),"روز: "+(S.day||"—"),"ساعت: "+(S.time||"—")].join("\n"); }
+function contactRow(){
+ var w=el("div","contact-row"); w.id="kf-contact"; var any=false;
+ function btn(label,fn){ var b=el("button","sl-chip"); b.type="button"; b.appendChild(el("span",null,label)); b.onclick=fn; w.appendChild(b); any=true; }
+ if(CONTACT.wa) btn("ارسال از طریق واتساپ",function(){ window.open("https://wa.me/"+CONTACT.wa+"?text="+encodeURIComponent(regText()),"_blank"); });
+ if(CONTACT.bale) btn("ارسال از طریق بله",function(){ copyTxt(regText()); window.open("https://ble.ir/"+CONTACT.bale,"_blank"); });
+ if(CONTACT.eitaa) btn("ارسال از طریق ایتا",function(){ copyTxt(regText()); window.open("https://eitaa.com/"+CONTACT.eitaa,"_blank"); });
+ if(any){ w.style.cssText="display:flex;flex-direction:column;gap:8px;margin-top:10px"; var h=el("div","err","متنِ اطلاعاتِ شما کپی می‌شود؛ در چت فقط «Paste» کنید و بفرستید."); w.insertBefore(h,w.firstChild); }
+ return any?w:null;
+}
+function ageMs(d){ return (d&&d.groups&&d.groups.length&&d.at)?(Date.now()-Date.parse(d.at)):Infinity; }
+function staleTxt(){ var a=ageMs(D); if(!isFinite(a)) return ""; var h=Math.max(1,Math.round(a/3600000)); return h<48?(fa(h)+" ساعت پیش"):(fa(Math.round(h/24))+" روز پیش"); }
+function staleBox(){ var x=el("div","empty","ساعت‌های نمایش‌داده‌شده آخرین بار "+staleTxt()+" به‌روز شده‌اند و ممکن است بعضی پر شده باشند. انتخاب شما قطعی نیست؛ آموزشگاه ساعت را تأیید می‌کند."); x.style.cssText="padding:10px 12px;margin-bottom:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);font-size:13.5px"; return x; }
+/* عکسِ سازها: از نامِ ساز (با کلیدواژه) به فایلِ داخلِ پوشهٔ icons وصل می‌شود؛ بدونِ نیاز به سرور */
+var ICON_RULES=[[/اهنگسازی|ارانژمان|ارنجمان|پروداکشن|تنظیم/,"production"],[/الکتریک|برقی|الکترو/,"guitar-electric"],[/کلاسیک/,"guitar"],[/گیتار/,"arman-guitar"],[/اوکلل|یوکلل|اوکوله|ukulele/i,"ukulele"],[/هنگ|هندپن|هانگ/,"handpan"],[/ارف/,"orff"],[/اودو|کوزه/,"udu"],[/سنتور/,"santur"],[/دف|دایره/,"daf"],[/کاخن|کاهن|کاجون/,"cajon"],[/داربوکا|دربوکا|دربک/,"darbuka"],[/دنبک|دمبک/,"zarb"],[/تنبک|تمبک|ضرب/,"tonbak"],[/ویولن|ویلن|ویولون/,"violin"],[/پیانو|کیبورد|ارگ/,"piano"],[/اواز|خوانندگی/,"vocal"],[/همنوازی|گروه|ارکستر/,"ensemble"],[/اهنگسازی|ارانژمان|ارنجمان|پروداکشن|تنظیم/,"production"]];
+function localIcon(n){ var t=String(n||"").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[آأإ]/g,"ا").replace(/[\u200c\s]/g,""); for(var i=0;i<ICON_RULES.length;i++){ if(ICON_RULES[i][0].test(t)) return ICON_RULES[i][1]; } return ""; }
 function money(n){ return fa(Number(n||0).toLocaleString("en-US"))+" تومان"; }
 function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
 function clr(n){ while(n.firstChild) n.removeChild(n.firstChild); }
@@ -191,7 +214,7 @@ var STEPS=["ساز","روز و ساعت","نوع دوره","مشخصات","پر�
 var FB=["گیتار","پیانو","ویولن","سه‌تار","تار","سنتور","تنبک","آواز","فلوت / نی","درامز","هنوز مطمئن نیستم"];
 var DAYS=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه"], PARTS=["صبح","ظهر","عصر","شب"];
 var BASE_KEYS=["monthly","quarterly","semiannual"]; function planKeys(){ var ks=BASE_KEYS.slice(); if(D&&D.rates) Object.keys(D.rates).forEach(function(k){ if(k.indexOf("cp_")===0) ks.push(k); }); return ks; }
-var D=null, ST=0, S={};
+var D=undefined, ST=0, S={};
 function reset(){ S={ins:"",gi:-1,day:"",time:"",teacher:"",mode:"",wd:[],wt:[],plan:"",sub:"",any:false,fbDay:"",fbPart:"",paid:false}; }
 reset();
 function hasPay(){ return !!(D&&D.accountNumber); }
@@ -289,9 +312,10 @@ function insIcon(n){
 function r0(b){
  drawTop("ساز مورد نظر خود را انتخاب کنید"); $("bNext").classList.add("hide");
  var g=el("div","grid2"); b.appendChild(g);
+ if(D===null){ var nb0=el("div","empty"); nb0.appendChild(el("div",null,D?("ساعت‌های خالی آخرین بار "+staleTxt()+" به‌روز شده‌اند؛ برای نسخهٔ جدید دوباره امتحان کنید."):window.__loadWhy==="stale"?"ساعت‌های خالی هنوز به‌روز نشده‌اند. می‌توانید ادامه دهید یا کمی بعد دوباره امتحان کنید.":"دریافت ساعت‌های خالی انجام نشد (اینترنت یا سرور کند است).")); var rb0=el("button","sl-chip"); rb0.type="button"; rb0.appendChild(el("span",null,"↻ تلاش دوباره")); rb0.onclick=function(){ window.__reloadAvail(); }; nb0.appendChild(rb0); if((window.__giveUps||0)>=2){ var fl=el("a","sl-chip"); fl.href="fallback.html"; fl.style.cssText="text-decoration:none;display:inline-flex;margin-top:8px"; fl.appendChild(el("span",null,"فرمِ ساده (بدونِ انتخابِ ساعت)")); nb0.appendChild(fl); } g.appendChild(nb0); }
  var names=D?D.groups.map(function(x){ return x.name; }):(D===undefined?[]:FB);
  if(D===undefined){ g.appendChild(el("div","empty","در حال دریافت…")); return; }
- names.forEach(function(n,i){ var c=el("button","pick-card"),ic=el("span","ic"),lb=el("span","lb"); var u=D&&D.icons&&D.icons[n]; if(typeof u==="string"&&/^data:image\/(webp|png|jpeg);base64,/.test(u)){ var im=new Image(); im.alt=""; im.decoding="async"; im.src=u; ic.appendChild(im); } else ic.innerHTML=insIcon(n); lb.appendChild(el("span",null,n)); c.type="button"; c.appendChild(ic); c.appendChild(lb);
+ names.forEach(function(n,i){ var c=el("button","pick-card"),ic=el("span","ic"),lb=el("span","lb"); var u=(D&&D.icons&&D.icons[n])||(window.__cIcons&&window.__cIcons[n]); var lk=localIcon(n), okU=(typeof u==="string"&&/^data:image\/(webp|png|jpeg);base64,/.test(u)); if(lk){ var im1=new Image(); im1.alt=""; im1.decoding="async"; im1.loading="lazy"; im1.src="icons/"+lk+".webp"; im1.onerror=function(){ if(okU){ im1.onerror=null; im1.src=u; } else if(ic.parentNode) ic.style.display="none"; }; ic.appendChild(im1); } else if(okU){ var im=new Image(); im.alt=""; im.decoding="async"; im.src=u; ic.appendChild(im); } else { ic.style.display="none"; c.classList.add("noic"); } lb.appendChild(el("span",null,n)); c.type="button"; c.appendChild(ic); c.appendChild(lb);
   c.onclick=function(){ var keep=S.ins===n; if(!keep){ reset(); S.ins=n; S.gi=i; } go(1); }; g.appendChild(c); });
 }
 /* ۲) روز و ساعت */
@@ -301,7 +325,7 @@ function r1(b){
   var l1=el("label","l","روزِ دلخواه"),sd=el("select"); [""].concat(DAYS).forEach(function(d){ var o=el("option",null,d||"فرقی ندارد"); o.value=d; sd.appendChild(o); }); sd.value=S.fbDay;
   var l2=el("label","l","ساعتِ دلخواه"),st=el("select"); [""].concat(PARTS).forEach(function(d){ var o=el("option",null,d||"فرقی ندارد"); o.value=d; st.appendChild(o); }); st.value=S.fbPart;
   b.appendChild(l1); b.appendChild(sd); b.appendChild(l2); b.appendChild(st);
-  S.mode="plain"; setNext("ادامه",true);
+  S.mode="plain"; b.appendChild(el("div","empty","ساعت‌های خالی الان در دسترس نیست. روز و ساعتِ دلخواه فقط یک درخواست است و قطعی نیست؛ آموزشگاه با شما تماس می‌گیرد و زمانِ مناسب را با هماهنگیِ استاد و خودتان نهایی می‌کند.")); setNext("ادامه",true);
   $("bNext").onclick=function(){ S.day=sd.value; S.time=st.value; S.fbDay=S.day; S.fbPart=S.time; go(nextStep(2)); }; return; }
  var g=D.groups[S.gi], any=false, wrap=el("div","sl-days");
  spacedDays(g.days).forEach(function(d){ if(!d.suggest||!d.suggest.length) return; any=true;
@@ -443,21 +467,28 @@ function r4(b){
 }
 function submit(){
  var nb=$("bNext"), er=$("kf-err2"); if(S.hp) return; if(API.indexOf("PUT_")==0){ er.textContent="فرم هنوز راه‌اندازی نشده است."; return; }
- var pre=S.mode==="slot"?(S.teacher+" | ساعتِ انتخابی از ساعت‌های خالی (قطعی نیست)"):(S.mode==="wish"?"لیست انتظار — روز/ساعت‌های دلخواه":(S.mode==="wait"?"لیست انتظار — ساعتِ خالی نبود":""));
+ var pre=S.mode==="slot"?(S.teacher+" | ساعتِ انتخابی از ساعت‌های خالی (قطعی نیست)"):(S.mode==="plain"?"ساعتِ خالی دریافت نشد — روز/ساعتِ دلخواه قطعی نیست؛ برای هماهنگیِ نهایی با شاگرد و استاد تماس بگیرید":S.mode==="wish"?"لیست انتظار — روز/ساعت‌های دلخواه":(S.mode==="wait"?"لیست انتظار — ساعتِ خالی نبود":""));
  var pl=S.plan?("دوره: "+planLabel(S.plan)):""; var tg=[]; if(S.mode==="slot"&&S.tid){ tg.push("k="+S.tid); tg.push("w="+S.wdk); } if(S.plan&&D&&D.rates&&D.rates[S.plan]){ tg.push("c="+S.plan); tg.push("p="+D.rates[S.plan].price); } var tag=tg.length?("⟦"+tg.join(";")+"⟧ "):""; var pd=(hasPay()&&S.paid)?"پرداخت کارت‌به‌کارت: اعلام شد (رسید ارسال می‌شود)":""; var srcQ=(/[?&]src=(\w{1,12})/.exec(location.search)||[])[1]||""; var note=(tag+[pre,pl,pd,srcQ?("منبع: "+srcQ):""].filter(Boolean).join(" | ")).slice(0,500);
- nb.disabled=true; nb.textContent="در حال ارسال…";
- call({a:"reg",name:S.name,phone:S.phone,instrument:S.ins,day:S.day,time:S.time,birth:S.birth||"",note:note})
- .then(function(r){ if(!r.ok) throw 0; var rid=String(r.id||r.regId||r.code||"").replace(/[^0-9a-zA-Z]/g,"").slice(-4).toUpperCase(); S.code=rid; showDone(); })
- .catch(function(){ er.textContent="ارسال نشد؛ اینترنت را بررسی و دوباره تلاش کنید."; nb.disabled=false; nb.textContent="ثبتِ درخواست"; });
+ nb.disabled=true; nb.textContent="در حال ارسال…"; er.textContent="";
+ var cid=(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
+ var pay={a:"reg",name:S.name,phone:S.phone,instrument:S.ins,day:S.day,time:S.time,birth:S.birth||"",note:note,cid:cid};
+ /* اگر ارسال نشد، درخواست روی گوشی می‌ماند و بعداً خودکار ارسال می‌شود */
+ try{ localStorage.setItem("acPendReg",JSON.stringify({p:pay,t:Date.now(),s:{mode:S.mode,code:""}})); }catch(e){}
+ var tries=0; window.__sending=true;
+ (function go1(){ tries++; nb.textContent=tries>1?("تلاش دوباره… ("+fa(tries)+" از "+fa(3)+")"):"در حال ارسال…";
+  call(pay,20000).then(function(r){ if(!r||!r.ok) throw 0; var rid=String(r.id||r.regId||r.code||"").replace(/[^0-9a-zA-Z]/g,"").slice(-4).toUpperCase(); S.code=rid; try{ localStorage.removeItem("acPendReg"); }catch(e){} window.__sending=false; showDone(); })
+  .catch(function(){ if(tries<3){ setTimeout(go1,1500); return; }
+   logErr("submit","tries="+tries); window.__sending=false; var _o=$("kf-contact"); if(_o&&_o.parentNode) _o.parentNode.removeChild(_o); var _c=contactRow(); if(_c&&er.parentNode) er.parentNode.insertBefore(_c,er.nextSibling); er.textContent="ارسال انجام نشد. اطلاعات شما روی همین گوشی ذخیره شده و با برقراری اینترنت خودکار ارسال می‌شود؛ صفحه را باز نگه دارید یا دوباره روی «ثبتِ درخواست» بزنید."; nb.disabled=false; nb.textContent="ثبتِ درخواست"; });
+ })();
 }
 function showDone(){
  $("wz").classList.add("hide"); var d=$("done"); d.classList.remove("hide"); clr(d); window.scrollTo(0,0);
- var wait=(S.mode==="wait"||S.mode==="wish");
+ var wait=(S.mode==="wait"||S.mode==="wish"||S.mode==="plain");
  var bd=el("div"); bd.innerHTML='<svg class="success-badge" viewBox="0 0 100 100"><defs><linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#F0C868"/><stop offset="100%" stop-color="#B8862C"/></linearGradient></defs><circle cx="50" cy="50" r="44" fill="none" stroke="url(#rg)" stroke-width="4"/><path d="M31 51 L45 65 L71 35" fill="none" stroke="url(#rg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  d.appendChild(bd);
- d.appendChild(el("h1","success-title",wait?"شما در لیست انتظار قرار گرفتید":"درخواست ثبت‌نام شما ثبت شد"));
+ d.appendChild(el("h1","success-title",S.mode==="plain"?"درخواست شما ثبت شد":wait?"شما در لیست انتظار قرار گرفتید":"درخواست ثبت‌نام شما ثبت شد"));
  var o=el("div","success-orn"); o.appendChild(el("i")); d.appendChild(o);
- d.appendChild(el("p","success-sub",wait?"به‌محض آزاد شدن زمان مناسب، از طریق پیامک به شما اطلاع داده می‌شود. از اعتماد شما سپاسگزاریم.":(hasPay()?"به‌زودی از طریق واتساپ برای شما پیامِ دریافت ثبت‌نام ارسال می‌شود. تصویر رسید پرداخت را همان‌جا بفرستید؛ پس از بررسی، رسید رسمی و تأیید ثبت‌نام برای شما ارسال خواهد شد. از اعتماد شما سپاسگزاریم.":"پس از ثبت پرداخت شهریه در آموزشگاه، پیامک تأیید ثبت‌نام برای شما ارسال خواهد شد. از اعتماد شما سپاسگزاریم.")));
+ d.appendChild(el("p","success-sub",S.mode==="plain"?"آموزشگاه به‌زودی برای هماهنگیِ روز و ساعتِ کلاس با شما تماس می‌گیرد. زمانِ کلاس تا آن موقع قطعی نیست.":wait?"به‌محض آزاد شدن زمان مناسب، از طریق پیامک به شما اطلاع داده می‌شود. از اعتماد شما سپاسگزاریم.":(hasPay()?"به‌زودی از طریق واتساپ برای شما پیامِ دریافت ثبت‌نام ارسال می‌شود. تصویر رسید پرداخت را همان‌جا بفرستید؛ پس از بررسی، رسید رسمی و تأیید ثبت‌نام برای شما ارسال خواهد شد. از اعتماد شما سپاسگزاریم.":"پس از ثبت پرداخت شهریه در آموزشگاه، پیامک تأیید ثبت‌نام برای شما ارسال خواهد شد. از اعتماد شما سپاسگزاریم.")));
  d.appendChild(summaryCard());
  if(!wait&&hasPay()){
   if(S.code){ var tb=el("div","track-box"); tb.appendChild(el("span",null,"کد پیگیری شما")); tb.appendChild(el("b",null,fa(S.code))); d.appendChild(tb); }
@@ -469,15 +500,39 @@ function showDone(){
 $("bBack").onclick=function(){ if(S.sub==="wish"){ S.sub=""; render(); return; } if(ST>0) go(prevStep(ST)-1<0?0:(ST===3&&!hasPlans()?1:ST-1)); };
 
 /* ساعت‌های خالیِ پیشنهادی از برنامهٔ مدیر؛ اگر نرسید، حالتِ ساده */
+/* ارسالِ مجددِ درخواستِ ناموفق (اگر کاربر صفحه را بسته بود) */
+function flushPending(){ if(window.__sending) return; var q=null; try{ q=JSON.parse(localStorage.getItem("acPendReg")||"null"); }catch(e){} if(!q||!q.p||Date.now()-q.t>7*86400000) { if(q) try{ localStorage.removeItem("acPendReg"); }catch(e){} return; }
+ call(q.p,20000).then(function(r){ if(r&&r.ok){ try{ localStorage.removeItem("acPendReg"); }catch(e){} } }).catch(function(){}); }
+window.addEventListener("online",flushPending); setTimeout(flushPending,3000);
 (function load(){
- try{ localStorage.removeItem("acAvailCache1"); }catch(e){}   /* کشِ نسخهٔ قبلی پاک می‌شه؛ هر ورود مثلِ بازدیدِ بارِ اول است */
+ try{ localStorage.removeItem("acAvailCache1"); }catch(e){}
+ var CK="acAvailCache2", IK="acIconsCache1", gotNet=false, tries=0, finished=false;
+ function okFresh(d){ return ageMs(d)<86400000; }
+ function okStale(d){ return ageMs(d)<1209600000; }
+ var staleCache=null;
+ function save(){ try{ if(D) localStorage.setItem(CK,JSON.stringify({t:Date.now(),d:D})); }catch(e){} try{ if(D&&D.icons) localStorage.setItem(IK,JSON.stringify({t:Date.now(),i:D.icons})); }catch(e){} }
+ /* کشِ کوتاه‌مدت (۳۰ دقیقه): بازدیدِ بعدی فوراً ساز و آیکون‌ها را نشان می‌دهد */
+ var cachedIcons=null; try{ var ci0=JSON.parse(localStorage.getItem(IK)||"null"); if(ci0&&ci0.t&&Date.now()-ci0.t<30*86400000) cachedIcons=ci0.i; }catch(e){}
+ try{ var c=JSON.parse(localStorage.getItem(CK)||"null"); if(c&&c.t&&Date.now()-c.t<1800000&&okFresh(c.d)){ D=c.d; } else if(c&&okStale(c.d)){ staleCache=c.d; } }catch(e){}
+ if(!D&&cachedIcons){ window.__cIcons=cachedIcons; }
  render();
- var done=false, fin=function(d){ if(done) return; done=true; clearTimeout(to);
-  D=(d&&d.groups&&d.groups.length&&d.at&&(Date.now()-Date.parse(d.at)<86400000))?d:null; render();
-  /* آیکون‌ها جدا و بعد از نمایشِ صفحه می‌رسن (اگه سرور آیکون‌ها رو تو جوابِ اول نگذاشته باشه) */
-  if(D && D.iconsLater){ (window.__iconsP||call({a:"icons"})).then(function(r){ if(r&&r.ok&&r.icons&&D){ D.icons=r.icons; if(ST===0) render(); } }).catch(function(){}); } };
- var to=setTimeout(function(){ fin(null); },7000);
- (window.__availP||call({a:"avail"})).then(function(r){ fin(r&&r.ok?r.data:null); }).catch(function(){ fin(null); });
+ function giveUp(why){ if(finished||gotNet) return; finished=true; logErr("avail-"+(why||"net"),"tries="+tries); if(!D&&staleCache){ D=staleCache; D.__stale=true; if(ageMs(D)>259200000) logErr("stale-cache","ageH="+Math.round(ageMs(D)/3600000)); window.__loadWhy="cache"; if(ST===0) render(); return; } if(!D){ D=null; } window.__loadWhy=why||"net"; window.__giveUps=(window.__giveUps||0)+(why==="stale"?0:1); if(ST===0) render(); }
+ function apply(d){
+  if(gotNet) return true;
+  var stl=!okFresh(d); if(stl&&!okStale(d)) return false;
+  gotNet=true; finished=true; var oldIcons=D&&D.icons; D=d; if(!D.icons&&oldIcons) D.icons=oldIcons; if(stl){ D.__stale=true; if(ageMs(D)>259200000) logErr("stale-server","ageH="+Math.round(ageMs(D)/3600000)); } window.__loadWhy=""; save();
+  if(ST===0) render();
+  if(D.iconsLater){ (window.__iconsP||call({a:"icons"})).then(function(r){ if(r&&r.ok&&r.icons&&D){ D.icons=r.icons; save(); if(ST===0) render(); } }).catch(function(){}); }
+  return true;
+ }
+ function attempt(first){
+  tries++; var over=false;
+  var to=setTimeout(function(){ next("net"); },first?12000:15000);
+  function next(why){ if(over) return; over=true; clearTimeout(to); if(gotNet) return; if(why==="stale"){ giveUp("stale"); return; } if(tries<3) attempt(false); else giveUp(why); }
+  (first&&window.__availP?window.__availP:call({a:"avail"})).then(function(r){ if(over&&gotNet) return; if(r&&r.ok&&apply(r.data)){ over=true; clearTimeout(to); } else if(r&&r.ok&&r.data){ next("stale"); } else next("net"); }).catch(function(){ next("net"); });
+ }
+ window.__reloadAvail=function(){ gotNet=false; finished=false; tries=0; window.__availP=null; window.__loadWhy=""; if(!D){ D=undefined; } if(ST===0) render(); attempt(false); };
+ attempt(true);
 })();
 </script>
 </body></html>
