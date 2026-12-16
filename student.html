@@ -296,6 +296,43 @@ function bookSlot(k,x,t,box){
 function isStandalone(){ try{ return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true; }catch(e){ return false; } }
 window.addEventListener("beforeinstallprompt",function(e){ e.preventDefault(); window.__bip=e; });
 window.addEventListener("appinstalled",function(){ lsSet("inst_done","1"); var n=document.getElementById("sec-install"); if(n&&n.parentNode) n.parentNode.removeChild(n); });
+
+/* ---- اپ ریتم‌ساز: لینک نصب + دریافت کد فعال‌سازی (فقط وقتی RITM_APP_URL پر باشد) ---- */
+var RITM_APP_URL = "https://aarman17-bot.github.io/register/Ritm-Saz_student-locked.html";   /* آدرس https اپ ریتم‌ساز هنرجو؛ خالی = کارت نمایش داده نمی‌شود */
+var RITM_ERR = {
+ too_many_codes:"چند کد فعال‌سازی استفاده‌نشده دارید. یکی از کدهای قبلی را وارد کنید یا کمی بعد دوباره امتحان کنید.",
+ no_term:"پایان ترمِ شما هنوز در آموزشگاه ثبت نشده است. با آموزشگاه تماس بگیرید.",
+ expired:"ترمِ شما به پایان رسیده است. پس از تمدید، دوباره کد بگیرید.",
+ disabled:"دسترسیِ این حساب فعال نیست. با آموزشگاه تماس بگیرید.",
+ slow:"چند لحظه صبر کنید و دوباره بزنید.",
+ locked:"تعدادِ تلاش‌ها زیاد بود. چند دقیقه بعد دوباره امتحان کنید."
+};
+function renderRitmApp(app,k){
+ if(!RITM_APP_URL||S.offline||!/^https:\/\//i.test(RITM_APP_URL)) return;
+ var c=el("section","cx"); c.id="sec-ritmapp";
+ c.appendChild(el("h3",null,"اپ ریتم‌ساز (مخصوص هنرجویان)"));
+ c.appendChild(el("p",null,"برای تمرین با ریتم و نت‌های درس‌ها: اپ را نصب کنید و با «کد فعال‌سازی» روشنش کنید. هر کد فقط یک‌بار و تا ۱۴ روز معتبر است."));
+ var out=el("div"); out.style.cssText="display:flex;flex-direction:column;gap:10px;margin-top:10px"; c.appendChild(out);
+ var er=el("div","err"); c.appendChild(er);
+ var open=el("a","btn ghost","باز کردن/نصب اپ"); open.href=RITM_APP_URL; open.target="_blank"; open.rel="noopener"; open.style.textDecoration="none"; out.appendChild(open);
+ var bt=el("button","btn","دریافت کد فعال‌سازی"); bt.type="button"; out.appendChild(bt);
+ bt.onclick=function(){
+  er.textContent=""; bt.disabled=true;
+  post(Object.assign({a:"portal",op:"appcode",fam:S.fam,sid:k.sid},authOf())).then(function(r){
+   bt.disabled=false;
+   if(r&&r.ok&&r.code){
+    clr(out);
+    var box=el("div"); box.style.cssText="text-align:center;direction:ltr;font:800 26px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.12em;color:var(--gold-hi);padding:14px;border:1.5px dashed var(--gold-lo);border-radius:14px;user-select:all"; box.textContent=r.code; out.appendChild(box);
+    out.appendChild(el("p","soft","این کد را در اپ وارد کنید (فقط یک‌بار قابل استفاده است). اگر دکمهٔ زیر را از همین گوشی بزنید، کد خودکار وارد می‌شود."));
+    var go=el("a","btn","باز کردن اپ با این کد"); go.href=RITM_APP_URL.split("?")[0]+"?code="+encodeURIComponent(r.code); go.target="_blank"; go.rel="noopener"; go.style.textDecoration="none"; out.appendChild(go);
+    var cp=el("button","btn ghost","کپی کد"); cp.type="button"; cp.onclick=function(){ try{ navigator.clipboard.writeText(r.code).then(function(){ cp.textContent="کپی شد ✓"; }); }catch(e){} }; out.appendChild(cp);
+    return;
+   }
+   er.textContent=RITM_ERR[r&&r.err]||"دریافت کد انجام نشد. کمی بعد دوباره امتحان کنید.";
+  },function(){ bt.disabled=false; er.textContent="اتصال به اینترنت برقرار نیست."; });
+ };
+ app.appendChild(c);
+}
 function renderInstall(app,k){
  if(S.offline||isStandalone()||lsGet("inst_done")) return;
  var sn=Number(lsGet("inst_snooze")||0); if(sn&&sn>Date.now()) return;
@@ -613,6 +650,7 @@ function viewHome0(){
    }
  }
  renderMsgs(app,k);
+ renderRitmApp(app,k);
  renderInstall(app,k);
  renderRenewPay(app,k);
  renderCx(app,k);
