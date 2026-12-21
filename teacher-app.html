@@ -25831,29 +25831,32 @@ App.resolveSession();
    if(rc>=2){ try{ localStorage.removeItem("acWebKeep"); sessionStorage.removeItem("acWebRetry"); }catch(e){} location.replace("teacher.html#out"); }
    else { try{ sessionStorage.setItem("acWebRetry",String(rc+1)); }catch(e){} location.replace("teacher.html"); }
   },1500);
- var WEBURL=W.url, NM=W.user.name, EK="acWebOut:"+NM, dirty=false, busyS=false, base={}, baseSig={}, baseTomb=W.payload.deletedAttendance||{}, E={att:{},sigs:{},tomb:{}};
+ var WEBURL=W.url, NM=W.user.name, EK="acWebOut:"+NM, dirty=false, busyS=false, base={}, baseSig={}, baseTomb=W.payload.deletedAttendance||{}, E={att:{},sigs:{},tomb:{},ann:{}}, baseAnn={};
  function b64e(u){var s="",i;for(i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
  function enc(o){var u=new TextEncoder().encode(JSON.stringify(o)); if(!window.CompressionStream) return Promise.resolve("p"+b64e(u)); var s=new CompressionStream("gzip"),w=s.writable.getWriter(); w.write(u); w.close(); return new Response(s.readable).arrayBuffer().then(function(b){ return "g"+b64e(new Uint8Array(b)); });}
  (W.payload.attendance||[]).forEach(function(r){ base[r.studentId+"|"+r.date]=r.recordedAt; });
+ (W.payload.students||[]).forEach(function(s){ baseAnn[s.id]=s.renewalAnnouncedAt||null; });
  (W.payload.settlements||[]).forEach(function(x){ if(x.status==="signed"&&x.signature) baseSig[x.id]=1; });
- try{ var s0=JSON.parse(localStorage.getItem(EK)||"null"); if(s0&&s0.att) E=s0; }catch(e){}
+ try{ var s0=JSON.parse(localStorage.getItem(EK)||"null"); if(s0&&s0.att){ E=s0; E.ann=E.ann||{}; } }catch(e){}
+ try{ var _ak=Object.keys(E.ann); if(_ak.length){ App.data.students=(App.data.students||[]).map(function(s){ var a=E.ann[s.id]; return a? Object.assign({},s,{renewalAnnouncedAt:a.v,__fieldTs:Object.assign({},s.__fieldTs||{},{renewalMeta:a.t})}) : s; }); } }catch(e){}
  var pl=document.createElement("div"); pl.style.cssText="position:fixed;bottom:76px;left:8px;z-index:99999;color:#1B1712;font:700 11px system-ui;padding:3px 9px;border-radius:10px;opacity:.92;pointer-events:none";
  function pill(t,ok){ pl.textContent=t; pl.style.background=ok?"#6FCF97":"#D4A03C"; }
- function prune(){ Object.keys(E.att).forEach(function(k){ if((base[k]||"")>=E.att[k].recordedAt) delete E.att[k]; }); Object.keys(E.sigs).forEach(function(i){ if(baseSig[i]) delete E.sigs[i]; }); Object.keys(E.tomb).forEach(function(k){ if((baseTomb[k]||"")>=E.tomb[k]) delete E.tomb[k]; }); }
- function empty(){ return !Object.keys(E.att).length&&!Object.keys(E.sigs).length&&!Object.keys(E.tomb).length; }
+ function prune(){ Object.keys(E.att).forEach(function(k){ if((base[k]||"")>=E.att[k].recordedAt) delete E.att[k]; }); Object.keys(E.sigs).forEach(function(i){ if(baseSig[i]) delete E.sigs[i]; }); Object.keys(E.tomb).forEach(function(k){ if((baseTomb[k]||"")>=E.tomb[k]) delete E.tomb[k]; }); Object.keys(E.ann).forEach(function(i){ if((baseAnn[i]||null)===E.ann[i].v) delete E.ann[i]; }); }
+ function empty(){ return !Object.keys(E.att).length&&!Object.keys(E.sigs).length&&!Object.keys(E.tomb).length&&!Object.keys(E.ann).length; }
  function saveE(){ try{ localStorage.setItem(EK,JSON.stringify(E)); }catch(e){} }
  function send(){
   if(busyS) return; prune(); saveE();
   if(empty()){ dirty=false; pill("✓ ارسال شده",1); return; }
   busyS=true; pill("در حال ارسال…",0);
-  enc({att:Object.keys(E.att).map(function(k){return E.att[k];}),sigs:Object.keys(E.sigs).map(function(i){return E.sigs[i];}),tomb:E.tomb}).then(function(c){
+  var _sentAnn=JSON.parse(JSON.stringify(E.ann)); enc({att:Object.keys(E.att).map(function(k){return E.att[k];}),sigs:Object.keys(E.sigs).map(function(i){return E.sigs[i];}),tomb:E.tomb,ann:Object.keys(E.ann).map(function(i){return {id:i,v:E.ann[i].v,t:E.ann[i].t};})}).then(function(c){
    var parts=[]; for(var i=0;i<c.length;i+=40000) parts.push(c.slice(i,i+40000));
    return fetch(WEBURL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({a:"tevent",name:NM,code:W.code,parts:parts})}).then(function(r){ return r.json(); });
-  }).then(function(r){ busyS=false; if(r&&r.ok){ dirty=false; pill("✓ ارسال شد",1); } else pill(r&&r.err==="bad"?"دوباره وارد شو":"ارسال نشد؛ دوباره تلاش می‌شود",0); }).catch(function(){ busyS=false; pill("اینترنت قطع است؛ دوباره تلاش می‌شود",0); });
+  }).then(function(r){ busyS=false; if(r&&r.ok){ Object.keys(_sentAnn||{}).forEach(function(i){ baseAnn[i]=_sentAnn[i].v; if(E.ann[i]&&E.ann[i].t===_sentAnn[i].t) delete E.ann[i]; }); saveE(); dirty=false; pill("✓ ارسال شد",1); } else pill(r&&r.err==="bad"?"دوباره وارد شو":"ارسال نشد؛ دوباره تلاش می‌شود",0); }).catch(function(){ busyS=false; pill("اینترنت قطع است؛ دوباره تلاش می‌شود",0); });
  }
  function onSave(n){
   (n.attendance||[]).forEach(function(r){ if(r&&r.recordedAt){ var k=r.studentId+"|"+r.date; if(base[k]!==r.recordedAt&&(!E.att[k]||E.att[k].recordedAt<r.recordedAt)) E.att[k]=r; } });
   (n.settlements||[]).forEach(function(x){ if(x&&x.status==="signed"&&x.signature&&!baseSig[x.id]) E.sigs[x.id]=x; });
+  (n.students||[]).forEach(function(s){ if(!s||!s.id) return; var v=s.renewalAnnouncedAt||null, t=Number((s.__fieldTs||{}).renewalMeta)||0; if(v!==(baseAnn[s.id]||null)&&t&&(!E.ann[s.id]||E.ann[s.id].t<t)) E.ann[s.id]={v:v,t:t}; });
   var d=n.deletedAttendance||{}; Object.keys(d).forEach(function(k){ if(baseTomb[k]!==d[k]&&(!E.tomb[k]||E.tomb[k]<d[k])) E.tomb[k]=d[k]; });
   saveE(); dirty=true; setTimeout(send,1200);
  }
