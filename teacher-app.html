@@ -2244,6 +2244,15 @@ if(first===null || t.startDate<first) first = t.startDate;
 return first!==null && date < first;
 }catch(e){ return false; }
 }
+function firstTermStartDate(s, rates){
+try{
+var first = null;
+(Ledger.getStudentLedger(s, rates).terms||[]).forEach(function(t){
+if(t && !t.pendingStart && typeof t.startDate==="string" && isValidIsoDate(t.startDate) && (first===null || t.startDate<first)) first = t.startDate;
+});
+return first;
+}catch(e){ return null; }
+}
 function _deriveStudentCore(s, rates, useCancels){
 var rate = resolveRate(s, rates);
 var ledger = Ledger.getStudentLedger(s, rates);
@@ -17550,11 +17559,16 @@ onConfirm: function(){ self.bulkMarkPresentUnrecorded(dayKey, date); }
 this.render();
 },
 //@@APP-ATTENDANCE.2  renderAttendanceBlock, renderAttendanceTab, setAttendanceEnabled, setAutoOpenNoteOnPresent …
+getUpcomingRoster: function(key){
+var d = this.data;
+var attDate = this.currentAttendanceDate();
+return d.students.filter(function(s){ return studentMatchesKioskKey(s, key) && !isPendingApproval(s) && !deriveStudent(s, d.rates).expired && !deriveStudent(s, d.rates).pendingStart && studentNotStartedOn(s, d.rates, attDate); });
+},
 renderAttendanceBlock: function(dayKey, opts){
 opts = opts || {};
 var date = this.currentAttendanceDate();
 var self = this;
-var roster = dayKey ? this.getAttendanceRoster(dayKey) : [];
+var roster = dayKey ? this.getAttendanceRoster(dayKey).concat(this.getUpcomingRoster(dayKey)).sort(function(a,b){ return (a.time||"").localeCompare(b.time||""); }) : [];
 var dateStep = opts.weeklyStep ? 7 : 1;
 var nav = '<div class="teacher-sub" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">'
 + '<button class="icon-btn-sm" onclick="App.shiftAttendanceDate(-'+dateStep+')">◀</button>'
@@ -17595,7 +17609,7 @@ if(freeN>0){
 gapHtml = '<div class="att-gap"><span class="att-gap-time">'+fmtSlotDisplay(fmtM(pm+prevSpan))+(freeN>1?(' – '+fmtSlotDisplay(fmtM(cm-30))):'')+'</span><span class="att-gap-label">'+(freeN>1?(toPersianDigits(freeN)+' جایِ خالی'):'خالی')+'</span></div>';
 }
 }
-var holdFirstRow = attendanceHoldFirstSession(s, date);
+var holdFirstRow = studentNotStartedOn(s, self.data.rates, date) ? firstTermStartDate(s, self.data.rates) : attendanceHoldFirstSession(s, date);
 if(holdFirstRow){
 return gapHtml + '<div class="breakdown-row" style="align-items:center;opacity:.6">'
 + '<span style="display:flex;flex-direction:column;min-width:0;cursor:pointer" onclick="App.openStudentDetail(\''+s.id+'\')">'
@@ -18089,10 +18103,12 @@ var der = deriveStudent(s, d.rates);
 var _ts = renewalAnnounceState(s, der);
 var _blink = (_ts.kind && (_ts.kind==='red' || !_ts.announced)) ? (' blink-ring-'+(_ts.kind==='red'?'red':'amber')) : '';
 var _mark = _ts.kind ? (_ts.kind==='red' ? ('🔴 '+(_ts.announced?'✅ ':'')) : (_ts.announced ? '✅ ' : '🟡 ')) : '';
+var _startsOn = firstTermStartDate(s, d.rates);
+var _startTag = (_startsOn && _startsOn>(opts.date||todayISO())) ? ('<span class="teacher-sub" style="font-size:11px;margin-inline-start:6px">⏳ شروع: '+fmtDate(_startsOn)+'</span>') : '';
 var mainHtml = '<span class="day-row-time">'+fmtSlotDisplay(slot)+'</span>'
 + '<span class="day-row-main" style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0">'
 + '<span class="day-row-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_mark+esc(s.name)+self.pendingApprovalBadgeHtml(s.id)+'</span>'
-+ '<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;max-width:90px">'+termStarsHtml(termCountFor(s), true)+miniBeatsHtml(der, s.id, d.attendance)+'</span>'
++ '<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;max-width:120px">'+_startTag+termStarsHtml(termCountFor(s), true)+miniBeatsHtml(der, s.id, d.attendance)+'</span>'
 + '</span>'
 + '<span class="day-row-badge">'+der.rate.label+'</span>';
 if(!canSessionNote){
