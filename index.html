@@ -220,11 +220,12 @@ function call(o,ms){ var ctl=window.AbortController?new AbortController():null, 
 
 /* ===== راه‌های جایگزین و گزارش خطا ===== */
 /* ===== اطلاعاتِ آموزشگاه: داخلِ "" بنویسید؛ هرکدام خالی بماند نمایش داده نمی‌شود ===== */
-var ACADEMY={address:"شهرک گلستان، خیابان امیرکبیر، بین چهارراه کاج و هاشم‌زاده، پلاک ۲۱۷، طبقه اول",phone:"02144711234",instagram:""}; /* instagram: آیدی بدون @ */
+var ACADEMY={map:"",address:"شهرک گلستان، خیابان امیرکبیر، بین چهارراه کاج و هاشم‌زاده، پلاک ۲۱۷، طبقه اول",phone:"02144711234",instagram:""}; /* instagram: آیدی بدون @ */
 (function(){ var box=document.getElementById("acinfo");
  function add(text,href){ var e=document.createElement(href?"a":"div"); e.textContent=text; if(href){ e.href=href; e.target="_blank"; e.rel="noopener"; } box.appendChild(e); box.hidden=false; }
- if(ACADEMY.address) add("📍 "+ACADEMY.address);
- if(ACADEMY.phone) add("☎️ \u200e"+fa(ACADEMY.phone.replace(/^(021)/,"$1-")),"tel:"+ACADEMY.phone);
+ if(ACADEMY.address) add("📍 آدرس: "+ACADEMY.address);
+ if(ACADEMY.address) add("🧭 مسیریابی روی نقشه", ACADEMY.map||"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(ACADEMY.address));
+ if(ACADEMY.phone) add("☎️ تلفن: \u200e"+fa(ACADEMY.phone.replace(/^(021)/,"$1-")),"tel:"+ACADEMY.phone);
  if(ACADEMY.instagram) add("📷 اینستاگرام","https://instagram.com/"+ACADEMY.instagram);
 })();
 var CONTACT={wa:"",bale:"",eitaa:""}; /* wa: شماره با کد کشور مثل 989121234567 — bale/eitaa: آیدی بدون @ — خالی = دکمه نمایش داده نمی‌شود */
@@ -559,6 +560,12 @@ function submit(){
  }
  if(!wait) d.appendChild((function(){ var n=el("div","success-note"); n.appendChild(el("span",null,"🗓️")); n.appendChild(el("span",null,"لطفاً ۱۰ دقیقه پیش از شروع کلاس در آموزشگاه حضور داشته باشید.")); return n; })());
 }
+/* نام و شماره تا یک روز روی همین گوشی می‌ماند؛ بعد از ثبتِ درخواست پاک می‌شود */
+var FKEY="acForm";
+function formLoad(){ try{ var q=JSON.parse(localStorage.getItem(FKEY)||"null"); return q&&Date.now()-q.t<86400000?q:{}; }catch(e){ return {}; } }
+document.addEventListener("input",function(e){ var id=e.target&&e.target.id; if(id!=="kf-name"&&id!=="kf-phone") return; var q=formLoad(); q[id==="kf-name"?"n":"p"]=e.target.value; q.t=Date.now(); try{ localStorage.setItem(FKEY,JSON.stringify(q)); }catch(x){} });
+var _r3=r3; r3=function(b){ var q=formLoad(); if(!S.name) S.name=q.n||""; if(!S.phone) S.phone=q.p||""; return _r3(b); };
+var _done=showDone; showDone=function(){ try{ localStorage.removeItem(FKEY); }catch(e){} return _done.apply(this,arguments); };
 /* دکمه‌ی برگشتِ گوشی = مرحله‌ی قبل */
 var HD=0, HSKIP=false;
 function depth(){ return ST+(S.sub?1:0); }
