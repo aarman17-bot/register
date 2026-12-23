@@ -166,6 +166,7 @@ label.l{display:block;font-size:13.5px;color:var(--ink-soft);margin:8px 4px 2px}
 @media (prefers-reduced-motion:reduce){.sa.now{animation:none}}
 .acinfo{max-width:480px;margin:14px auto 0;padding:0 16px;display:flex;flex-direction:column;gap:8px;text-align:center;font-size:14px;color:#B8A47C}
 .acinfo[hidden]{display:none}.acinfo a{color:#E4C06A;text-decoration:none}
+.acinfo div{text-wrap:balance;line-height:1.8}
 /* حرکت‌های تزئینی: فقط transform و opacity تا سبک بماند */
 header .logo{position:relative}
 header .logo img{position:relative}
@@ -215,7 +216,7 @@ function call(o,ms){ var ctl=window.AbortController?new AbortController():null, 
 
 /* ===== راه‌های جایگزین و گزارش خطا ===== */
 /* ===== اطلاعاتِ آموزشگاه: داخلِ "" بنویسید؛ هرکدام خالی بماند نمایش داده نمی‌شود ===== */
-var ACADEMY={map:"",address:"شهرک گلستان، خیابان امیرکبیر، بین چهارراه کاج و هاشم‌زاده، پلاک ۲۱۷، طبقه اول",phone:"02144711234",instagram:""}; /* instagram: آیدی بدون @ */
+var ACADEMY={map:"",address:"شهرک گلستان، خیابان امیرکبیر، بین چهارراه کاج و هاشم‌زاده، پلاک\u00a0۲۱۷، طبقه\u00a0اول",phone:"02144711234",instagram:""}; /* instagram: آیدی بدون @ */
 (function(){ var box=document.getElementById("acinfo");
  function add(text,href){ var e=document.createElement(href?"a":"div"); e.textContent=text; if(href){ e.href=href; e.target="_blank"; e.rel="noopener"; } box.appendChild(e); box.hidden=false; }
  if(ACADEMY.address) add("📍 آدرس: "+ACADEMY.address);
