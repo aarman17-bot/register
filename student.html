@@ -141,14 +141,14 @@ main>*{animation:rise .5s ease-out backwards}
 .acinfo div{text-wrap:balance;line-height:1.8}.acinfo a{color:#E4C06A;text-decoration:none}
 @media (prefers-reduced-motion:reduce){header .logo::before,header .star,main>*,.btn::after{animation:none!important}}
 </style><style>
-#splash{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#0A0806;transition:opacity .6s ease;animation:spsafe 0s 5s forwards}
+#splash{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#0A0806;transition:opacity .45s ease;animation:spsafe 0s 5s forwards}
 #splash.out{opacity:0;pointer-events:none}
 @keyframes spsafe{to{visibility:hidden}}
 #splash .box{position:relative;width:190px;height:190px}
 #splash .box::before{content:"";position:absolute;inset:-70px;border-radius:50%;background:radial-gradient(circle closest-side,rgba(255,214,120,.30),rgba(212,160,60,.09) 66%,transparent);animation:spglow 2.4s ease-in-out infinite}
-#splash img{position:relative;width:100%;height:100%;mix-blend-mode:lighten;animation:spin-in 1s ease-out both}
+#splash img{position:relative;width:100%;height:100%;mix-blend-mode:lighten;animation:spin-in .6s ease-out both}
 #splash svg{position:absolute;inset:-18px;width:226px;height:226px;transform:rotate(-90deg)}
-#splash circle{fill:none;stroke:#E4C06A;stroke-width:.7;stroke-linecap:round;stroke-dasharray:302;stroke-dashoffset:302;animation:spdraw 1.6s ease-in-out forwards}
+#splash circle{fill:none;stroke:#E4C06A;stroke-width:.7;stroke-linecap:round;stroke-dasharray:302;stroke-dashoffset:302;animation:spdraw .9s ease-in-out forwards}
 @keyframes spglow{0%,100%{opacity:.55}50%{opacity:1}}
 @keyframes spin-in{from{opacity:0;transform:scale(.9)}}
 @keyframes spdraw{to{stroke-dashoffset:0}}
@@ -169,8 +169,9 @@ main>*{animation:rise .5s ease-out backwards}
  if(seen){ s.remove(); return; }
  s.querySelector("img").src=document.querySelector(".logo img").src;
  var t0=Date.now(), done=false;
- function out(){ if(done) return; done=true; setTimeout(function(){ s.classList.add("out"); setTimeout(function(){ s.remove(); },650); },Math.max(0,1500-(Date.now()-t0))); }
- window.addEventListener("load",out); setTimeout(out,2500);
+ function out(){ if(done) return; done=true; setTimeout(function(){ s.classList.add("out"); setTimeout(function(){ s.remove(); },650); },Math.max(0,900-(Date.now()-t0))); }
+ document.addEventListener("DOMContentLoaded",out); setTimeout(out,2000);
+ s.addEventListener("click",function(){ s.classList.add("out"); setTimeout(function(){ s.remove(); },650); });
 })();
 </script>
 <main id="app"></main>
