@@ -154,6 +154,12 @@ main>*{animation:rise .5s ease-out backwards}
 @keyframes spdraw{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){#splash *,#splash .box::before{animation:none!important}#splash svg{display:none}}
 </style>
+<style>
+@font-face{font-family:'Vazirmatn';src:url('fonts/vazirmatn.woff2') format('woff2');font-weight:100 900;font-display:swap}
+.acinfo{background:rgba(228,192,106,.05);border:1px solid rgba(228,192,106,.22);border-radius:18px;padding:14px 16px!important;gap:10px!important;max-width:448px!important;margin-left:12px!important;margin-right:12px!important}
+.acinfo svg{width:18px;height:18px;fill:none;stroke:#E4C06A;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px;margin-inline-end:7px}
+@media (min-width:480px){.acinfo{margin-left:auto!important;margin-right:auto!important}}
+</style>
 </head><body>
 <div id="splash" aria-hidden="true"><div class="box"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48"/></svg><img alt=""></div></div>
 <header class="top">
@@ -176,9 +182,9 @@ main>*{animation:rise .5s ease-out backwards}
 </script>
 <main id="app"></main>
 <section class="acinfo">
- <div>📍 آدرس: شهرک گلستان، خیابان امیرکبیر، بین چهارراه کاج و هاشم‌زاده، پلاک ۲۱۷، طبقه اول</div>
- <a href="https://www.google.com/maps/search/?api=1&amp;query=35.7468181,51.2369051" target="_blank" rel="noopener">🧭 مسیریابی روی نقشه</a>
- <a href="tel:02144711234">☎️ تلفن: <bdi dir="ltr">۰۲۱-۴۴۷۱۱۲۳۴</bdi></a>
+ <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>آدرس: شهرک گلستان، خیابان امیرکبیر، بین چهارراه کاج و هاشم‌زاده، پلاک ۲۱۷، طبقه اول</div>
+ <a href="https://www.google.com/maps/search/?api=1&amp;query=35.7468181,51.2369051" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.500l7.500 3L13.500 21z"/></svg>مسیریابی روی نقشه</a>
+ <a href="tel:02144711234"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>تلفن: <bdi dir="ltr">۰۲۱-۴۴۷۱۱۲۳۴</bdi></a>
 </section>
 <div class="foot" id="foot"></div>
 
@@ -750,7 +756,6 @@ function viewHome0(){
  var ft=$("foot"); clr(ft);
  if(S.at){ var dt=new Date(S.at); if(!isNaN(dt)){ try{ ft.appendChild(el("div",null,"آخرین به‌روزرسانی: "+new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(dt))); }catch(e){} } }
  ft.appendChild(el("div",null,"اطلاعاتِ این صفحه فقط برای شما نمایش داده می‌شود."));
- ft.appendChild(el("div","soft","نسخهٔ صفحه: ۵"));
  var lo=el("button","link","خروج"); lo.type="button"; lo.onclick=logout; ft.appendChild(lo);
 }
 function addToCalendar(k){
