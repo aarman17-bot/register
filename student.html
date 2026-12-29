@@ -434,7 +434,8 @@ function compressImg(file,cb){
  }; im.onerror=function(){ cb(null); }; im.src=fr.result; };
  fr.onerror=function(){ cb(null); }; fr.readAsDataURL(file);
 }
-function openReq(k,kind,card,pre){
+function openReq(k,kind,card,pre,plain){
+ if(kind==="onehour"&&!plain&&k.hr&&k.hr.start>hrToday()&&!hrPend(k)){ openHourly(k,card); return; }
  clr(card);
  card.appendChild(el("h3",null,REQ_L[kind]));
  if(kind==="ensemble"&&featOn("consent")) card.appendChild(consentNote());
@@ -465,6 +466,103 @@ function openReq(k,kind,card,pre){
  };
 }
 function money(n){ return fa(String(Math.round(Math.abs(+n)||0)).replace(/\B(?=(\d{3})+(?!\d))/g,"،")); }
+/* ---- تبدیلِ آنلاین به کلاسِ یک‌ساعته ---- */
+function hrToday(){ var n=new Date(); return n.getFullYear()+"-"+("0"+(n.getMonth()+1)).slice(-2)+"-"+("0"+n.getDate()).slice(-2); }
+function hrIds(){ try{ return JSON.parse(lsGet("hrpay_ids")||"[]"); }catch(e){ return []; } }
+function isHrPay(r){ return String(r.text||"").indexOf("[HRPAY]")===0 || hrIds().indexOf(r.id)>=0; }
+function hrSave(){ try{ lsSet("cache",JSON.stringify({kids:S.kids,at:S.at,idx:S.idx})); }catch(e){} }
+function hrTime(u){ try{ return new Date(u).toLocaleString("fa-IR",{weekday:"long",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } }
+function hrPend(k){
+ var h=k.hr; if(!h) return null;
+ var mine=(k.reqs||[]).filter(function(r){ return r.kind==="onehour"; }).slice(-1)[0];
+ if(mine&&mine.st!=="new") return null;
+ var loc=null; try{ loc=JSON.parse(lsGet("hr_"+k.sid)||"null"); }catch(e){}
+ if(h.pend) return h.pend;
+ return (mine&&loc&&loc.id===mine.id)?loc:null;
+}
+function hrRow(c,label,val){ var p=el("p",null,label+": "); p.appendChild(el("b",null,val)); c.appendChild(p); }
+function openHourly(k,card){
+ var h=k.hr; clr(card);
+ card.appendChild(el("h3",null,"تبدیل به کلاس یک‌ساعته"));
+ function back(){ var b=el("button","btn ghost","بازگشت"); b.type="button"; b.onclick=function(){ viewHome(); }; card.appendChild(b); }
+ if(!h.slots.length){
+  card.appendChild(el("p",null,"در حال حاضر روز "+h.day+" یک ساعتِ کاملِ آزاد وجود ندارد."));
+  var w=el("button","btn","ارسال درخواست برای زمان دیگر"); w.type="button"; w.onclick=function(){ openReq(k,"onehour",card,null,true); }; card.appendChild(w); back(); return;
+ }
+ card.appendChild(el("p","soft","ساعتِ کلاسِ یک‌ساعتهٔ خود را (روز "+h.day+") انتخاب کنید:"));
+ h.slots.forEach(function(x){
+  var b=el("button","btn ghost",fa(x.l)+(x.same?" — ساعت فعلی شما":"")); b.type="button"; b.onclick=function(){ hrConfirm(k,card,x); }; card.appendChild(b);
+ });
+ var o=el("button","btn ghost","هیچ‌کدام مناسب نیست"); o.type="button"; o.onclick=function(){ openReq(k,"onehour",card,null,true); }; card.appendChild(o); back();
+}
+function hrConfirm(k,card,x){
+ var h=k.hr; clr(card);
+ card.appendChild(el("h3",null,"پیش‌فاکتور"));
+ hrRow(card,"ساعت",h.day+" "+fa(x.l));
+ hrRow(card,"شروع",h.startLabel);
+ hrRow(card,"دوره",h.label+" — "+fa(h.visits)+" جلسه");
+ hrRow(card,"شهریهٔ دورهٔ جدید",money(h.price)+" تومان");
+ hrRow(card,"اعتبارِ باقی‌ماندهٔ ترمِ فعلی",money(h.credit)+" تومان");
+ hrRow(card,"مبلغِ قابلِ پرداخت",money(h.charge)+" تومان");
+ if(h.extra) card.appendChild(el("p","ok","مازادِ اعتبار ("+money(h.extra)+" تومان) در تمدیدِ بعدی حساب می‌شود."));
+ card.appendChild(el("p","soft","با ثبت، این ساعت تا "+fa(h.hours)+" ساعت برای شما نگه داشته می‌شود. ترمِ فعلی با تأیید آموزشگاه بسته و دورهٔ جدید شروع می‌شود."));
+ var er=el("div","err",""); card.appendChild(er);
+ var ok=el("button","btn","ثبت"); ok.type="button"; card.appendChild(ok);
+ var bk=el("button","btn ghost","بازگشت"); bk.type="button"; bk.onclick=function(){ openHourly(k,card); }; card.appendChild(bk);
+ ok.onclick=function(){
+  var p=h.start.split("-"), until=Math.min(Date.now()+h.hours*3600000, new Date(+p[0],+p[1]-1,+p[2]).getTime());
+  var tx="ساعت "+x.l+" از "+h.startLabel+"، مبلغ "+money(h.charge)+" تومان\n[HR t="+x.t+" s="+h.start+" c="+h.charge+" u="+until+"]";
+  ok.disabled=true; bk.disabled=true; ok.textContent="در حال ثبت...";
+  post(Object.assign({a:"portal",op:"req",fam:S.fam,sid:k.sid,kind:"onehour",text:tx,amt:String(h.charge),img:""},authOf())).then(function(r){
+   if(r&&r.ok){ k.reqs=(k.reqs||[]).concat([r.req]); delete h.pend; lsSet("hr_"+k.sid,JSON.stringify({id:r.req.id,t:x.t,l:x.l,charge:h.charge,until:until,startLabel:h.startLabel})); hrSave(); S.go="hourly"; viewHome(); return; }
+   er.textContent=r&&r.err==="dup"?"درخواست مشابهی از شما در حال بررسی است.":"ثبت انجام نشد؛ دوباره تلاش کنید."; ok.disabled=false; bk.disabled=false; ok.textContent="ثبت";
+  },function(){ er.textContent="اتصال به اینترنت برقرار نیست."; ok.disabled=false; bk.disabled=false; ok.textContent="ثبت"; });
+ };
+}
+function hrCopy(t,btn,done){ var f=function(){ if(btn) btn.textContent=done; }; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(f,function(){}); return; } }catch(e){} }
+function renderHourly(app,k){
+ if(S.offline||!k.sid) return;
+ var q=hrPend(k); if(!q) return;
+ var c=el("section","cx go"); c.id="sec-hourly";
+ c.appendChild(el("h3",null,"کلاس یک‌ساعته — در انتظار "+(q.charge>0?"پرداخت":"تأیید")));
+ hrRow(c,"ساعت رزروشده",k.hr.day+" "+fa(q.l));
+ hrRow(c,"شروع",q.startLabel);
+ var sent=q.paid||(k.reqs||[]).some(function(r){ return r.kind==="receipt"&&r.st==="new"&&isHrPay(r); });
+ if(!(q.charge>0)){ c.appendChild(el("p","soft","نیازی به پرداخت نیست. پس از تأیید آموزشگاه، کلاس شما تبدیل می‌شود.")); app.appendChild(c); return; }
+ hrRow(c,"مبلغ",money(q.charge)+" تومان");
+ if(sent){ c.appendChild(el("p","ok","✓ رسید شما دریافت شد و در انتظار تأیید آموزشگاه است.")); app.appendChild(c); return; }
+ if(q.until<Date.now()){ c.appendChild(el("p","err","مهلت واریز تمام شده است. پیش از واریز با آموزشگاه هماهنگ کنید.")); }
+ else hrRow(c,"مهلت واریز",hrTime(q.until));
+ var pay=S.pay; if(!pay){ try{ pay=JSON.parse(lsGet("pay")||"null"); }catch(e){} } pay=pay||{};
+ var ol=el("ol","stp");
+ ["مبلغ را به کارت زیر واریز کنید","از رسید عکس یا اسکرین‌شات بگیرید","رسید را همین‌جا آپلود کنید، یا در واتساپ یا بله بفرستید"].forEach(function(t,i){ var li=el("li"); li.appendChild(el("i",null,fa(i+1))); li.appendChild(el("span",null,t)); ol.appendChild(li); });
+ c.appendChild(ol);
+ if(pay.card){
+  var cn=el("p","soft",pay.card); cn.style.cssText="direction:ltr;text-align:center;font-size:20px;font-weight:700;margin:6px 0"; c.appendChild(cn);
+  if(pay.owner) c.appendChild(el("p","soft","به نام: "+pay.owner));
+  var cp=el("button","btn ghost","کپی شمارهٔ کارت"); cp.type="button"; cp.onclick=function(){ hrCopy(en(pay.card).replace(/\D/g,""),cp,"کپی شد ✓"); }; c.appendChild(cp);
+ } else c.appendChild(el("p","soft","شمارهٔ کارت را از آموزشگاه دریافت کنید."));
+ var fi=el("input"); fi.type="file"; fi.accept="image/*"; fi.style.marginTop="10px"; c.appendChild(fi);
+ var st=el("p","soft","تصویر رسید را انتخاب کنید."); c.appendChild(st);
+ var img=null;
+ var up=el("button","btn","ارسال رسید"); up.type="button"; up.disabled=true; c.appendChild(up);
+ fi.onchange=function(){ img=null; up.disabled=true; if(!fi.files[0]) return; st.textContent="در حال آماده‌سازی تصویر..."; compressImg(fi.files[0],function(o){ img=o; up.disabled=!o; st.textContent=o?"تصویر آماده ارسال است.":"تصویر قابل استفاده نیست؛ تصویر دیگری انتخاب کنید."; }); };
+ up.onclick=function(){
+  up.disabled=true; st.textContent="در حال ارسال...";
+  post(Object.assign({a:"portal",op:"req",fam:S.fam,sid:k.sid,kind:"receipt",text:"[HRPAY] فیش تبدیل به کلاس یک‌ساعته",amt:String(q.charge),img:img},authOf())).then(function(r){
+   if(r&&r.ok){ k.reqs=(k.reqs||[]).concat([r.req]); lsSet("hrpay_ids",JSON.stringify(hrIds().concat([r.req.id]).slice(-10))); hrSave(); S.go="hourly"; viewHome(); return; }
+   st.textContent=r&&r.err==="dup"?"فیش دیگری از شما در حال بررسی است؛ این رسید را در واتساپ یا بله بفرستید.":"ارسال انجام نشد؛ دوباره تلاش کنید."; up.disabled=false;
+  },function(){ st.textContent="اتصال به اینترنت برقرار نیست."; up.disabled=false; });
+ };
+ var ph=en(k.hr.phone).replace(/\D/g,"").replace(/^(0098|98|0)/,"");
+ if(ph){
+  var msg="سلام، رسید واریز کلاس یک‌ساعته\nهنرجو: "+k.hr.name+"\nساعت: "+k.hr.day+" "+q.l+"\nمبلغ: "+money(q.charge)+" تومان";
+  var wa=el("a","btn ghost","ارسال رسید در واتساپ"); wa.href="https://wa.me/98"+ph+"?text="+encodeURIComponent(msg); wa.target="_blank"; wa.rel="noopener"; wa.style.textDecoration="none"; c.appendChild(wa);
+  var bl=el("a","btn ghost","ارسال رسید در بله"); bl.href="https://ble.ir/+98"+ph; bl.target="_blank"; bl.rel="noopener"; bl.style.textDecoration="none"; bl.onclick=function(){ hrCopy("0"+ph,null,""); }; c.appendChild(bl);
+  c.appendChild(el("p","soft","عکس رسید را در گفتگو پیوست کنید. اگر گفتگوی بله باز نشد، شمارهٔ "+fa("0"+ph)+" را در بله جستجو کنید."));
+ }
+ app.appendChild(c);
+}
 function renderRenewPay(app,k){
  if(S.offline||!k.sid) return;
  var pay=S.pay; if(!pay){ try{ pay=JSON.parse(lsGet("pay")||"null"); }catch(e){} }
@@ -473,7 +571,7 @@ function renderRenewPay(app,k){
  var c=el("section","cx"); c.id="sec-renew";
  c.appendChild(el("h3",null,"تمدید آنلاین ترم"));
  var plan="تمدید ترم"+(k.course?(" "+k.course):"")+(k.instrument?(" — "+k.instrument):"");
- var pend=(k.reqs||[]).filter(function(r){ return r.kind==="receipt"&&r.st==="new"; })[0];
+ var pend=(k.reqs||[]).filter(function(r){ return r.kind==="receipt"&&r.st==="new"&&!isHrPay(r); })[0];
  var pr=(k.renew&&k.renew.price)?+k.renew.price:0, cr=(k.fin&&k.fin.net<0)?-k.fin.net:0, due=Math.max(0,pr-cr);
  var pl=el("p",null,"پلن انتخابی: "); pl.appendChild(el("b",null,plan)); c.appendChild(pl);
  if(pr) c.appendChild(el("p",null,"شهریهٔ ترمِ جدید: "+money(pr)+" تومان"+(cr?(" — بستانکاری شما: "+money(cr)+" تومان — مبلغِ قابلِ واریز: "+money(due)+" تومان"):"")));
@@ -501,7 +599,7 @@ function renderFin(app,k){
  if(S.offline||!k.fin) return;
  var f=k.fin, pays=f.pays||[];
  pays=pays.filter(function(p){ return !/حقوق|معلم|استاد/.test(String(p&&p.t||"")); }); f=Object.assign({},f,{pays:pays});
- var pendR=(k.reqs||[]).filter(function(r){ return r.kind==="receipt"&&r.st==="new"; })[0];
+ var pendR=(k.reqs||[]).filter(function(r){ return r.kind==="receipt"&&r.st==="new"&&!isHrPay(r); })[0];
  if(!f.net&&!pays.length&&!pendR) return;
  var c=el("section","cx"); c.id="sec-fin";
  c.appendChild(el("h3",null,"وضعیت مالی"));
@@ -692,7 +790,7 @@ function viewHome0(){
    bn.onclick=goRen; bn.onkeydown=function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); goRen(); } };
   }
   bn.appendChild(bx); app.appendChild(bn);
-   if(!S.offline&&k.sid&&("IntersectionObserver" in window)&&!(k.reqs||[]).some(function(r){ return r.kind==="receipt"&&r.st==="new"; })){
+   if(!S.offline&&k.sid&&("IntersectionObserver" in window)&&!(k.reqs||[]).some(function(r){ return r.kind==="receipt"&&r.st==="new"&&!isHrPay(r); })){
     var fb=el("button","btn","تمدید ترم"); fb.type="button"; fb.style.cssText="position:fixed;left:16px;right:16px;bottom:16px;width:auto;margin:0;z-index:20;display:none;box-shadow:0 8px 26px rgba(0,0,0,.6)";
     fb.onclick=function(){ if(goRen) goRen(); }; app.appendChild(fb);
     setTimeout(function(){ var t=document.getElementById("sec-renew"); if(!t) return; var vis={}; bn.id="ban-renew"; var io=new IntersectionObserver(function(es){ if(!fb.isConnected){ io.disconnect(); return; } es.forEach(function(e){ vis[e.target.id]=e.isIntersecting; }); fb.style.display=(vis["sec-renew"]||vis["ban-renew"])?"none":"flex"; }); io.observe(t); io.observe(bn); },0);
@@ -701,6 +799,7 @@ function viewHome0(){
  renderMsgs(app,k);
  renderRitmApp(app,k);
  renderInstall(app,k);
+ renderHourly(app,k);
  renderRenewPay(app,k);
  renderCx(app,k);
  /* next session */
