@@ -237,6 +237,9 @@ background:var(--primary); border-radius:7px; box-shadow:0 0 8px 2px rgba(212,17
 .day-row.filled .day-row-time{ color:inherit; opacity:0.7; }
 .day-row-main{ flex:1; min-width:0; }
 .day-row-name{ font-size:12px; font-weight:800; }
+.day-row.filled.not-started{ border:2px dashed #e0a93b; }
+.day-row.not-started .day-row-name{ opacity:.65; }
+.day-row-start{ font-size:12px; font-weight:800; color:#f2b84b; white-space:nowrap; }
 .day-row-badge{ font-size:9px; font-weight:700; background:var(--surface); color:var(--ink); box-shadow:0 0 0 1px rgba(0,0,0,0.08); padding:1px 6px; border-radius:999px; flex-shrink:0; }
 .day-row-plus{ flex:1; display:flex; justify-content:flex-end; color:var(--primary); }
 .day-row.empty.consultation-hold{ background:#2a1e3a; color:#b899e0; border:1.5px solid #8a5fd0; }
@@ -18134,15 +18137,15 @@ var _ts = renewalAnnounceState(s, der);
 var _blink = (_ts.kind && (_ts.kind==='red' || !_ts.announced)) ? (' blink-ring-'+(_ts.kind==='red'?'red':'amber')) : '';
 var _mark = _ts.kind ? (_ts.kind==='red' ? ('🔴 '+(_ts.announced?'✅ ':'')) : (_ts.announced ? '✅ ' : '🟡 ')) : '';
 var _startsOn = firstTermStartDate(s, d.rates);
-var _startTag = (_startsOn && _startsOn>(opts.date||todayISO())) ? ('<span class="teacher-sub" style="font-size:11px;margin-inline-start:6px">⏳ شروع: '+fmtDate(_startsOn)+'</span>') : '';
+var _startTag = (_startsOn && _startsOn>(opts.date||todayISO())) ? ('<span class="day-row-start">⏳ شروع: '+fmtDate(_startsOn)+'</span>') : '';
 var mainHtml = '<span class="day-row-time">'+fmtSlotDisplay(slot)+'</span>'
 + '<span class="day-row-main" style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0">'
 + '<span class="day-row-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_mark+esc(s.name)+self.pendingApprovalBadgeHtml(s.id)+'</span>'
-+ '<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;max-width:120px">'+_startTag+termStarsHtml(termCountFor(s), true)+miniBeatsHtml(der, s.id, d.attendance)+'</span>'
++ '<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;max-width:120px">'+(_startTag || (termStarsHtml(termCountFor(s), true)+miniBeatsHtml(der, s.id, d.attendance)))+'</span>'
 + '</span>'
 + '<span class="day-row-badge">'+der.rate.label+'</span>';
 if(!canSessionNote){
-return '<button class="day-row filled cell-'+colorFor(s.id)+_blink+'" onclick="App.openStudentDetail(\''+s.id+'\')">'+mainHtml+'</button>';
+return '<button class="day-row filled'+(_startTag?' not-started':'')+' cell-'+colorFor(s.id)+_blink+'" onclick="App.openStudentDetail(\''+s.id+'\')">'+mainHtml+'</button>';
 }
 var realDayForNote = isSelfKioskKey(dayKey) ? selfKioskDayPart(dayKey) : dayKeyOfBucket(dayKey);
 var noteDate = opts.withNote ? opts.date : (nextDateForDayKey(realDayForNote, slot) || todayISO());
@@ -18179,7 +18182,7 @@ noteAreaHtml = '<span class="att-note-icon att-note-icon-empty" style="margin-to
 + '</span>';
 }
 }
-return '<div class="day-row filled cell-'+colorFor(s.id)+_blink+'" style="flex-direction:column;align-items:stretch;gap:0">'
+return '<div class="day-row filled'+(_startTag?' not-started':'')+' cell-'+colorFor(s.id)+_blink+'" style="flex-direction:column;align-items:stretch;gap:0">'
 + '<span style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="App.openStudentDetail(\''+s.id+'\')">'+mainHtml+'</span>'
 + noteAreaHtml
 + '</div>';
