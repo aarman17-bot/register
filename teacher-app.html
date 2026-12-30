@@ -344,6 +344,8 @@ to{ transform:translateX(0); }
 .beat-prev-remaining-marker{ position:absolute; top:6px; right:2px; color:var(--amber); font-weight:700; font-size:13px; line-height:1; }
 .beat-jump-marker{ position:absolute; top:-11px; left:50%; transform:translateX(-50%); color:var(--amber); font-weight:700; font-size:11px; line-height:1; pointer-events:none; }
 .beat-jump-marker-day{ position:absolute; top:-11px; right:-6px; color:var(--amber); font-weight:700; font-size:11px; line-height:1; pointer-events:none; }
+.beat-freeze-marker{ position:absolute; top:-13px; left:-7px; font-size:10px; line-height:1; pointer-events:none; }
+.mini-beat.after-freeze{ border-inline-start:3px solid var(--freeze-red); }
 .beat-cancel-marker{ position:absolute; top:-11px; right:-6px; color:var(--brick); font-weight:900; font-size:12px; line-height:1; pointer-events:none; }
 .beat-makeup-badge{ position:absolute; top:-13px; right:-2px; color:var(--on-primary); background:var(--primary); font-weight:700; font-size:8.5px; line-height:1; width:12px; height:12px; border-radius:50%; display:flex; align-items:center; justify-content:center; pointer-events:none; }
 .beat-date-label{ margin-top:5px; font-size:9.5px; color:var(--ink-soft); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
@@ -1431,11 +1433,36 @@ return { semiannualPrice: q*2, yearlyPrice: roundToNearest10000(q*4*((100-pct)/1
 function currentAcademyFreezePeriods(){
 return (typeof App!=="undefined" && App && App.data && Array.isArray(App.data.academyFreezePeriods)) ? App.data.academyFreezePeriods : [];
 }
+var _fzCache = { src:null, out:null };
+function expandAcademyFreezes(list){
+list = list || [];
+if(_fzCache.src===list) return _fzCache.out;
+var out = [];
+list.forEach(function(p){
+if(!p || p.deleted) return;
+if(!p.yearly || !p.endDate || !p.startDate){ out.push(p); return; }
+var a = isoToJalali(p.startDate), b = isoToJalali(p.endDate), last = isoToJalali(todayISO())[0] + 3 - a[0];
+var shift = function(j, n){ return jalaliToIso(j[0]+n, j[1], Math.min(j[2], daysInJalaliMonth(j[0]+n, j[1]))); };
+for(var n=0; n<=Math.max(0,last); n++){
+var st = n ? shift(a,n) : p.startDate, en = n ? shift(b,n) : p.endDate;
+var cut = p.resumed && p.resumed[st];
+out.push(Object.assign({}, p, { startDate: st, endDate: cut || en, active: !cut }));
+}
+});
+_fzCache = { src:list, out:out };
+return out;
+}
+function freezeBetween(prevISO, curISO){
+if(!prevISO || !curISO || !currentAcademyFreezePeriods().length) return false;
+var d = addDays(prevISO,1), g = 0;
+while(d<curISO && g++<200){ if(isAcademyFrozenDate(d)) return true; d = addDays(d,1); }
+return false;
+}
 function isAcademyFrozenDate(dateISO, freezePeriods){
-var periods = freezePeriods || currentAcademyFreezePeriods();
+var periods = expandAcademyFreezes(freezePeriods || currentAcademyFreezePeriods());
 for(var i=0;i<periods.length;i++){
 var p = periods[i];
-if(!dateISO || !p.startDate) continue;
+if(!dateISO || !p.startDate || p.deleted) continue;
 if(dateISO>=p.startDate && (p.endDate==null || dateISO<p.endDate)) return p;
 }
 return null;
@@ -1445,7 +1472,7 @@ var endA2 = endA || "9999-12-31", endB2 = endB || "9999-12-31";
 return startA<endB2 && startB<endA2;
 }
 function activeAcademyFreezePeriod(freezePeriods){
-var periods = freezePeriods || currentAcademyFreezePeriods();
+var periods = expandAcademyFreezes(freezePeriods || currentAcademyFreezePeriods());
 var today = todayISO();
 for(var i=0;i<periods.length;i++){
 var p = periods[i];
@@ -2389,7 +2416,7 @@ var tone = "teal";
 if(i<der.sessionsPassed && studentId && dates[i]){
 tone = beatToneAt(studentId, dates[i], attendance) || "teal";
 }
-out += '<span class="mini-beat '+(i<der.sessionsPassed?("mini-beat-filled beat-"+tone):"mini-beat-empty")+'"></span>';
+out += '<span class="mini-beat '+(i>0 && dates[i] && freezeBetween(dates[i-1], dates[i]) ? 'after-freeze ' : '')+(i<der.sessionsPassed?("mini-beat-filled beat-"+tone):"mini-beat-empty")+'"></span>';
 }
 return '<div class="mini-beat-row">'+out+'</div>';
 }
@@ -2736,7 +2763,7 @@ var mk = makeupsForDay.find(function(m){ return m.cancelledDate===runningDate; }
 if(mk){
 var mkTone = beatToneAt(s.id, mk.makeupDate, d.attendance);
 visits.push({
-dateLabel: fmtDate(mk.makeupDate), dateShort: fmtDateShort(mk.makeupDate),
+iso: mk.makeupDate, dateLabel: fmtDate(mk.makeupDate), dateShort: fmtDateShort(mk.makeupDate),
 used: mk.makeupDate<=todayIso, isMakeup: true, cancelledDateLabel: fmtDateShort(runningDate),
 present: mkTone==="teal" ? true : (mkTone==="brick" ? false : (mk.makeupDate<=todayIso ? true : null)),
 cancelNoteBefore: pendingCancelNotes.length ? pendingCancelNotes.slice() : null
@@ -2753,11 +2780,14 @@ break;
 }
 var attRec = beatToneAt(s.id, runningDate, d.attendance);
 visits.push({
-dateLabel: fmtDate(runningDate), dateShort: fmtDateShort(runningDate),
+iso: runningDate, dateLabel: fmtDate(runningDate), dateShort: fmtDateShort(runningDate),
 used: runningDate<=todayIso,
 present: attRec==="teal" ? true : (attRec==="brick" ? false : (runningDate<=todayIso ? true : null)),
 cancelNoteBefore: pendingCancelNotes.length ? pendingCancelNotes : null
 });
+}
+for(var fi=visits.length-1; fi>0; fi--){
+if(freezeBetween(visits[fi-1].iso, visits[fi].iso)){ visits[fi].frozenBefore = true; visits[fi].dateLabel += ' ⏸️'; visits[fi].dateShort += ' ⏸️'; }
 }
 return visits;
 }
@@ -22253,6 +22283,7 @@ var fzGuard22 = 0;
 while(isAcademyFrozenDate(dDate) && fzGuard22++ < 3000) dDate = addDays(dDate, 7);
 runningDate = dDate;
 }
+var fzMark = (i>0 && freezeBetween(lastDotDate, dDate)) ? '<span class="beat-freeze-marker" title="قبل از این جلسه آموزشگاه تعطیل بود">⏸️</span>' : '';
 lastDotDate = dDate;
 freezeShiftedCount += nextRes.frozenSkipped;
 var bTone = beatToneAt(s.id, dDate, this.data.attendance);
@@ -22290,7 +22321,7 @@ var dotOnclick = isClickableDot ? (' onclick="App.correctStudentAttendance(\''+s
 var dotTitle = isClickableDot ? (' title="'+esc(fmtDateShort(dDate)+' — '+(bTone==="teal"?'حاضر':'غایب')+' — برایِ تصحیح بزن')+'"') : '';
 var isMakeupSession = makeupsForDay.some(function(m){ return m.makeupDate===dDate; });
 var makeupBadgeHtml = isMakeupSession ? '<span class="beat-makeup-badge" title="جلسه‌یِ جبرانیِ یه کنسلی">ج</span>' : '';
-dots += '<div class="beat-dated">'+(jumpMarkerPending?jumpMarkerHtml:'')+(cancelMarkerPending?cancelMarkerHtml:'')+makeupBadgeHtml+'<span class="beat-dot '+(bTone?("filled beat-"+bTone):"")+'"'+dotOnclick+dotTitle+'></span>'
+dots += '<div class="beat-dated">'+fzMark+(jumpMarkerPending?jumpMarkerHtml:'')+(cancelMarkerPending?cancelMarkerHtml:'')+makeupBadgeHtml+'<span class="beat-dot '+(bTone?("filled beat-"+bTone):"")+'"'+dotOnclick+dotTitle+'></span>'
 + '<span class="beat-date-label">'+fmtDateShort(dDate)+(makeupsForDay.some(function(m){ return m.cancelledDate===dDate; })?' 🔁':'')+'</span></div>';
 }
 var prevTermHtml = '';
@@ -22325,7 +22356,8 @@ var termSummary = termBroken
 : (termLabel+' ('+toPersianDigits(termDone)+' از '+toPersianDigits(termTotal)+' جلسه'
 + (termRemaining>0 ? (' — '+toPersianDigits(termRemaining)+' جلسه‌ی باقی‌مونده داشت، بدونِ تمدیدِ جدید ادامه پیدا کرد') : '')+')');
 var termDotsHtml = '';
-termSessions.forEach(function(sess){
+termSessions.forEach(function(sess, sIdx){
+var pFz = (sIdx>0 && freezeBetween(termSessions[sIdx-1].date, sess.date)) ? '<span class="beat-freeze-marker">⏸️</span>' : '';
 var pTone = beatToneAt(s.id, sess.date, self.data.attendance);
 if(pTone && sess.date>prevTodayIso) pTone = null;
 if(!pTone && sess.date<=prevTodayIso) pTone = "teal";
@@ -22336,7 +22368,7 @@ var pJumpHtml = sess.jumpPending
 ? '<span class="beat-jump-marker-day" title="جابجاییِ روز">/</span>'
 : '<span class="beat-jump-marker" title="جابجاییِ ساعت">/</span>')
 : '';
-termDotsHtml += '<div class="beat-dated">'+pJumpHtml+'<span class="beat-dot'+(pFilled?' filled':'')+'"'+(pFilled?(' style="background:'+pColor+'"'):'')+'></span>'
+termDotsHtml += '<div class="beat-dated">'+pFz+pJumpHtml+'<span class="beat-dot'+(pFilled?' filled':'')+'"'+(pFilled?(' style="background:'+pColor+'"'):'')+'></span>'
 + '<span class="beat-date-label">'+fmtDateShort(sess.date)+'</span></div>';
 });
 prevTermBlocks.push({ summary: termSummary, dotsHtml: termDotsHtml, done: termDone });
