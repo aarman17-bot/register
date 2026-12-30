@@ -825,15 +825,16 @@ function viewHome0(){
   var th=el("div","card-h"); th.style.padding="0 16px"; th.appendChild(svg(IC.list)); th.appendChild(el("span",null,"جلسه‌هایِ این ترم")); tc.appendChild(th);
   var ul=el("ul","tl"), nextMarked=false;
   vs.forEach(function(v,i){
-   var li=el("li"), cls="", sub="", ico=null;
+   var li=el("li"), cls="", sub="", ico=null, hol=String(v.l||"").indexOf("\u23F8")>-1;
    if(v.u&&v.p===false){ cls="no"; sub="غایب"; ico=IC.x; }
    else if(v.u){ cls="ok"; sub="حاضر"; ico=IC.check; }
    else if(!nextMarked&&!k.expired){ cls="nx"; sub="جلسهٔ بعدی"; nextMarked=true; }
    else { sub="در پیش‌رو"; }
    li.className=cls;
    var dot=el("div","dot"); if(ico) dot.appendChild(svg(ico)); else dot.textContent=fa(i+1); li.appendChild(dot);
-   var rw2=el("div","row"), dd=el("div","d",v.l); if(v.m) dd.appendChild(el("span","tag","جبرانی")); rw2.appendChild(dd); rw2.appendChild(el("div","s",sub));
+   var rw2=el("div","row"), dd=el("div","d",String(v.l||"").replace(/\s*\u23F8\uFE0F?/g,"")); if(v.m) dd.appendChild(el("span","tag","جبرانی")); rw2.appendChild(dd); rw2.appendChild(el("div","s",sub));
    if(v.c&&v.c.length) rw2.appendChild(el("div","cn","کلاسِ "+v.c.join("، ")+" لغو شد"));
+   if(hol){ var hb=el("div",null,"⏸️ قبل از این جلسه آموزشگاه تعطیل بود؛ از جلسات شما کم نشده است."); hb.style.cssText="margin-top:6px;padding:6px 10px;border-radius:10px;border:1px dashed currentColor;font-size:13px;line-height:1.8;opacity:.85"; rw2.appendChild(hb); }
    li.appendChild(rw2); ul.appendChild(li);
   });
   tc.appendChild(ul); app.appendChild(tc);
